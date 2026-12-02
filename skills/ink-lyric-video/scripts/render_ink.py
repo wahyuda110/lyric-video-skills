@@ -95,11 +95,16 @@ def render_chunk_worker(
         "-an",
         "-c:v", "libx264",
         "-preset", "medium",
-        "-crf", "20",
+        "-profile:v", "high",
+        "-level", "4.2",
+        "-crf", "16",
+        "-bf", "2",
+        "-g", "60",
         "-pix_fmt", "yuv420p",
         "-colorspace", "bt709",
         "-color_primaries", "bt709",
         "-color_trc", "bt709",
+        "-fps_mode", "cfr",
         "-r", str(fps),
         part_mp4,
     ]
@@ -115,7 +120,7 @@ def render_chunk_worker(
         for f in range(f_start, f_end):
             ts = f / fps
             page.evaluate(f"window.renderFrame({ts:.6f})")
-            jpg_bytes = page.screenshot(type="jpeg", quality=96)
+            jpg_bytes = page.screenshot(type="jpeg", quality=100)
             proc.stdin.write(jpg_bytes)
 
         browser.close()

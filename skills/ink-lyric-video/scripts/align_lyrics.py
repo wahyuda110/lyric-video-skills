@@ -105,6 +105,104 @@ def parse_reference_lyrics(lyrics_path: Path) -> list[list[str]]:
     return lines
 
 
+def enforce_strict_monotonic_and_lead(lines: list[dict], duration: float, lead_sec: float = 0.045) -> list[dict]:
+    """Guarantee 100% monotonic non-overlapping timestamps + subtle pre-attack lead so typing never lags behind voice."""
+    flat = [w for ln in lines for w in ln["words"]]
+    prev_end = 0.08
+    for idx, w in enumerate(flat):
+        s = max(prev_end, round(float(w["start"]) - lead_sec, 3))
+        e = max(round(s + 0.06, 3), round(float(w["end"]), 3))
+        if idx + 1 < len(flat):
+            next_s = float(flat[idx + 1]["start"]) - lead_sec
+            if next_s > s + 0.06:
+                e = min(e, round(next_s, 3))
+        e = min(round(duration - 0.10, 3), max(round(s + 0.06, 3), e))
+        w["start"] = s
+        w["end"] = e
+        prev_end = e
+
+    for ln in lines:
+        if ln["words"]:
+            ln["start"] = ln["words"][0]["start"]
+            ln["end"] = ln["words"][-1]["end"]
+    return lines
+
+
+def align_to_lrc_anchors(whisper_words: list[dict], lrc_anchors: list[dict], duration: float) -> list[dict]:
+    """
+    Align each official LRC line strictly inside its own [start, end] time window!
+    Eliminates multi-second cross-line drift, vocal lag, and backwards time jumps.
+    """
+    aligned_lines: list[dict] = []
+    line_idx = 0
+
+    for anc in lrc_anchors:
+        raw_text = anc.get("text", "").strip()
+        tokens = [tok for tok in re.split(r"\s+", raw_text) if normalize_token(tok)]
+        if not tokens:
+            continue
+        win_s = max(0.08, float(anc["start"]))
+        win_e = min(duration - 0.12, max(win_s + 0.35, float(anc["end"])))
+
+        # Gather Whisper words whose midpoint falls near [win_s - 0.45, win_e + 0.40]
+        local_w = [
+            w for w in whisper_words
+            if (win_s - 0.45) <= ((w["start"] + w["end"]) * 0.5) <= (win_e + 0.40)
+        ]
+
+        if local_w:
+            sub_lines = align_to_reference(local_w, [tokens], win_e)
+            words = sub_lines[0]["words"]
+            # Clamp strictly to [win_s - 0.25, win_e + 0.25] so no word escapes its line window
+            lo = max(0.08, win_s - 0.25)
+            hi = min(duration - 0.12, win_e + 0.25)
+            for w in words:
+                w["start"] = round(min(hi - 0.06, max(lo, float(w["start"]))), 3)
+                w["end"] = round(min(hi, max(w["start"] + 0.06, float(w["end"]))), 3)
+        else:
+            # Distribute evenly across the LRC line's singing span (~78% of window)
+            span = max(0.25, (win_e - win_s) * 0.78)
+            cnt = len(tokens)
+            words = []
+            for k, tok in enumerate(tokens):
+                s = round(win_s + span * (k / cnt), 3)
+                e = round(win_s + span * ((k + 1) / cnt), 3)
+                words.append({
+                    "word": tok,
+                    "clean": normalize_token(tok),
+                    "start": s,
+                    "end": max(round(s + 0.06, 3), e),
+                })
+
+        # Split long lines (>6 words) into balanced <=6-word clauses keeping exact word timings
+        max_w = 6
+        idx = 0
+        while idx < len(words):
+            rem = len(words) - idx
+            if rem <= max_w:
+                chunk = words[idx:]
+                idx = len(words)
+            else:
+                split_at = min(max_w, max(3, (rem + 1) // 2))
+                for p in range(2, min(max_w, rem - 1)):
+                    if words[idx + p - 1]["word"].endswith((",", ";", ":")):
+                        split_at = p
+                        break
+                chunk = words[idx : idx + split_at]
+                idx += split_at
+
+            aligned_lines.append({
+                "line_index": line_idx,
+                "text": " ".join(x["word"] for x in chunk),
+                "start": chunk[0]["start"],
+                "end": chunk[-1]["end"],
+                "words": chunk,
+            })
+            line_idx += 1
+
+    return aligned_lines
+
+
 def align_to_reference(whisper_words: list[dict], ref_lines: list[list[str]], duration: float) -> list[dict]:
     flat_ref: list[tuple[int, int, str]] = []
     for line_idx, tokens in enumerate(ref_lines):
@@ -267,6 +365,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Extract word-level song timestamps with Whisper + vocal onset lock + hook finder.")
     parser.add_argument("audio", help="Path to input song audio (.mp3/.wav/.m4a/.mp4)")
     parser.add_argument("--lyrics", default=None, help="Optional ground-truth lyrics .txt file (one lyric phrase per line)")
+    parser.add_argument("--lrc-anchors", default=None, help="Optional JSON file of [{text, start, end}] LRC line time windows")
     parser.add_argument("--model", default="turbo", help="Whisper model name (default: turbo)")
     parser.add_argument("--language", default=None, help="Language code e.g. en, id (default: auto-detect)")
     parser.add_argument("--discover-hooks", action="store_true", help="Rank top 3 chorus/hook/climax 48s windows across full song")
@@ -310,17 +409,21 @@ def main() -> None:
     raw_words = tighten_post_pause_onsets(raw_words, rms, hop_sec)
     print(f"[3/3] Extracted & onset-locked {len(raw_words)} vocal words.", flush=True)
 
-    if args.lyrics:
-        ref_lines = parse_reference_lyrics(Path(args.lyrics).resolve())
-        lines = align_to_reference(raw_words, ref_lines, duration)
-        # Re-apply post-pause onset tightening to aligned reference words
+    if args.lrc_anchors and Path(args.lrc_anchors).exists():
+        anchors = json.loads(Path(args.lrc_anchors).read_text(encoding="utf-8"))
+        lines = align_to_lrc_anchors(raw_words, anchors, duration)
         flat_aligned = [w for ln in lines for w in ln["words"]]
         tighten_post_pause_onsets(flat_aligned, rms, hop_sec)
-        for ln in lines:
-            ln["start"] = ln["words"][0]["start"]
-            ln["end"] = ln["words"][-1]["end"]
+        lines = enforce_strict_monotonic_and_lead(lines, duration)
+    elif args.lyrics:
+        ref_lines = parse_reference_lyrics(Path(args.lyrics).resolve())
+        lines = align_to_reference(raw_words, ref_lines, duration)
+        flat_aligned = [w for ln in lines for w in ln["words"]]
+        tighten_post_pause_onsets(flat_aligned, rms, hop_sec)
+        lines = enforce_strict_monotonic_and_lead(lines, duration)
     else:
         lines = group_whisper_lines(raw_words)
+        lines = enforce_strict_monotonic_and_lead(lines, duration)
 
     hook_candidates = score_hook_candidates(lines, rms, hop_sec, duration) if args.discover_hooks else []
 

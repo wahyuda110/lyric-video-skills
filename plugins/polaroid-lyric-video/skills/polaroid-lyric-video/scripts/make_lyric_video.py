@@ -151,6 +151,26 @@ def split_long_lyric_line(text: str, max_words: int = 6) -> list[str]:
     return [" ".join(words[:mid])] + split_long_lyric_line(" ".join(words[mid:]), max_words)
 
 
+PURE_VOCABLES = {
+    "ooh", "ah", "ahh", "oh", "ohh", "whoa", "woah", "la", "na", "mm", "mmm", "uh", "huh", "hey", "yeah",
+}
+
+
+def clean_sung_line(raw_text: str) -> str:
+    """Strip backing-vocal parentheticals like '(it's the old love)' and drop pure vocable ad-lib lines."""
+    txt = re.sub(r"\([^\)]*\)", " ", raw_text or "")
+    txt = re.sub(r"\[[^\]]*\]", " ", txt)
+    txt = re.sub(r"\s+", " ", txt).strip()
+    if not txt:
+        return ""
+    alpha_tokens = [w for w in re.split(r"[\s\-]+", re.sub(r"[^a-zA-Z\s\-]", "", txt.lower())) if w]
+    if not alpha_tokens:
+        return ""
+    if all(w in PURE_VOCABLES for w in alpha_tokens):
+        return ""
+    return txt
+
+
 def score_lrc_windows(
     synced_lines: list[dict],
     song_dur: float,
@@ -158,7 +178,11 @@ def score_lrc_windows(
     target_sing_dur: float = 44.0,
 ) -> list[dict]:
     """Rank 42-48s singing windows using YouTube Most-Replayed + Chorus Repetition + Lyrical Density."""
-    valid = [ln for ln in synced_lines if ln.get("text", "").strip() and float(ln["time"]) < song_dur - 4.0]
+    valid = []
+    for ln in synced_lines:
+        ct = clean_sung_line(ln.get("text", ""))
+        if ct and float(ln["time"]) < song_dur - 4.0:
+            valid.append({"time": float(ln["time"]), "text": ct})
     if len(valid) < 4:
         return []
 
@@ -192,13 +216,24 @@ def score_lrc_windows(
             continue
 
         win_lines = valid[idx : end_idx + 1]
+        # Skip candidate only if its very first line is followed by a >7.5s multi-bar instrumental gap
+        if len(win_lines) >= 2 and (float(win_lines[1]["time"]) - float(win_lines[0]["time"])) > 7.5:
+            continue
         words_total = sum(len(x["text"].split()) for x in win_lines)
         if words_total < 32:
             continue
 
+        # Penalize windows with dead >9s instrumental/drop gaps in the middle of lyrics
+        max_gap = max(
+            (float(win_lines[k + 1]["time"]) - float(win_lines[k]["time"]) for k in range(len(win_lines) - 1)),
+            default=0.0,
+        )
+        gap_penalty = -28.0 if max_gap > 9.5 else 0.0
+
         rep_score = sum(
             min(3, line_counts.get(re.sub(r"[^a-z0-9 ]", "", x["text"].lower()).strip(), 1)) - 1
             for x in win_lines
+            if len(x["text"].split()) >= 4 and "..." not in x["text"]
         )
 
         # Overlap with YouTube Most Replayed windows (discount 0.0s auto-play start spike)
@@ -210,7 +245,7 @@ def score_lrc_windows(
             hm_bonus = max(hm_bonus, (ov / max(1.0, sing_span)) * float(hw.get("score", 0.5)) * 42.0 * weight)
 
         pos_bonus = 10.0 if 0.14 <= (t0 / max(1.0, song_dur)) <= 0.72 else (-6.0 if t0 < 5.0 else 0.0)
-        total_score = hm_bonus + rep_score * 3.6 + min(words_total, 115) * 0.25 + pos_bonus
+        total_score = hm_bonus + rep_score * 3.6 + min(words_total, 115) * 0.25 + pos_bonus + gap_penalty
 
         candidates.append({
             "start": round(t0, 2),
@@ -567,7 +602,7 @@ def main() -> None:
     parser.add_argument("--slug", default=None, help="Optional custom project folder name")
     parser.add_argument("--start", type=float, default=None, help="Optional custom clip start time in seconds")
     parser.add_argument("--end", type=float, default=None, help="Optional custom clip end time in seconds")
-    parser.add_argument("--whisper-model", default="base", help="Whisper model for word alignment (default: base — fast & accurate with LRCLIB)")
+    parser.add_argument("--whisper-model", default="turbo", help="Whisper model for word alignment (default: turbo — razor-sharp word sync)")
     parser.add_argument("--fps", type=int, default=60)
     parser.add_argument("--workers", type=int, default=4)
     args = parser.parse_args()
@@ -606,24 +641,28 @@ def main() -> None:
     full_mp3 = proj_dir / "full_song.mp3"
     verified_json = proj_dir / "verified_lyrics.json"
 
-    # Step 2: Fetch Credible Official Lyrics via LRCLIB
+    # Step 2: Fetch Credible Official Lyrics via LRCLIB (strip '&', '/', 'feat' so search query always hits!)
     lrc_data = {"synced_lines": [], "plain_lyrics": ""}
     fetch_lyrics_py = scripts_dir / "fetch_lyrics.py"
     if fetch_lyrics_py.exists():
+        q_clean = re.sub(r"\s+", " ", re.sub(r"[&/,]+|\b(feat|ft)\b\.?", " ", f"{artist} {track_query}", flags=re.I)).strip()
         res = subprocess.run(
             [
                 sys.executable, "-u", str(fetch_lyrics_py),
-                "--query", f"{artist} {track_query}",
+                "--query", q_clean,
+                "--artist", artist,
+                "--track", track_query,
                 "--duration", str(song_dur),
                 "--output", str(verified_json),
             ],
             capture_output=True, text=True, encoding="utf-8", errors="replace"
         )
         if res.returncode != 0:
+            q_fallback = re.sub(r"\s+", " ", re.sub(r"[&/,]+|\b(feat|ft)\b\.?", " ", f"{artist} {track}", flags=re.I)).strip()
             subprocess.run(
                 [
                     sys.executable, "-u", str(fetch_lyrics_py),
-                    "--query", f"{artist} {track}",
+                    "--query", q_fallback,
                     "--duration", str(song_dur),
                     "--output", str(verified_json),
                 ],
@@ -631,6 +670,9 @@ def main() -> None:
             )
         if verified_json.exists():
             lrc_data = json.loads(verified_json.read_text(encoding="utf-8"))
+            if not args.title and lrc_data.get("artist_name") and lrc_data.get("track_name"):
+                artist = lrc_data["artist_name"].strip()
+                track = re.sub(r"\s*[\(\[][^\)\]]*[\)\]]", "", lrc_data["track_name"]).strip() or lrc_data["track_name"].strip()
 
     synced_lines = lrc_data.get("synced_lines") or []
     lrc_dur = float(lrc_data.get("duration") or 0.0)
@@ -663,7 +705,7 @@ def main() -> None:
         subprocess.run(
             [
                 sys.executable, "-u", str(scripts_dir / "align_lyrics.py"),
-                str(full_mp3), "--model", args.whisper_model, "--discover-hooks",
+                str(full_mp3), "--model", "base", "--discover-hooks",
                 "--output", str(probe_json),
             ],
             check=True,
@@ -685,11 +727,27 @@ def main() -> None:
             win_end = min(song_dur, win_start + 46.0)
             reason = "Bagian inti chorus lagu."
 
-    if not chosen_lyric_lines and synced_matches_audio:
-        chosen_lyric_lines = [
-            x["text"] for x in synced_lines
-            if win_start - 0.8 <= float(x["time"]) <= win_end - 1.2 and x.get("text", "").strip()
+    # Extract exact LRC line time anchors inside [win_start, win_end] if synced LRC matches
+    window_lrc_items: list[dict] = []
+    if synced_matches_audio:
+        cleaned_all = []
+        for idx_s, item_s in enumerate(synced_lines):
+            ct = clean_sung_line(item_s.get("text", ""))
+            if ct:
+                next_raw_t = float(synced_lines[idx_s + 1]["time"]) if idx_s + 1 < len(synced_lines) else song_dur
+                cleaned_all.append({"time": float(item_s["time"]), "next_time": next_raw_t, "text": ct})
+
+        in_win = [
+            x for x in cleaned_all
+            if win_start - 0.65 <= x["time"] <= win_end - 1.0
         ]
+        # Trim leading orphan tail line only if followed by >= 7.5s multi-bar instrumental gap
+        if len(in_win) >= 3 and (in_win[1]["time"] - in_win[0]["time"]) >= 7.5 and args.start is None:
+            in_win = in_win[1:]
+            win_start = max(0.0, round(in_win[0]["time"] - 0.50, 2))
+
+        window_lrc_items = in_win
+        chosen_lyric_lines = [x["text"] for x in in_win]
 
     # Slice audio cleanly with room at tail for outro / 3D pull-back
     sing_dur = round(win_end - win_start, 2)
@@ -710,20 +768,36 @@ def main() -> None:
         check=True,
     )
 
-    # Step 4: Prepare verified lyrics.txt & run Whisper onset-locked alignment
+    # Step 4: Prepare verified lyrics.txt + LRC line anchors & run Whisper turbo onset-locked alignment
     lyrics_txt = proj_dir / "lyrics.txt"
+    anchors_json = proj_dir / "lrc_anchors.json"
     timing_json = proj_dir / "timing.json"
 
     align_cmd = [
         sys.executable, "-u", str(scripts_dir / "align_lyrics.py"),
         str(clip_mp3), "--model", args.whisper_model, "--output", str(timing_json),
     ]
-    if chosen_lyric_lines:
+    if window_lrc_items:
+        anchors_payload = []
         split_clauses: list[str] = []
+        for idx_w, w_item in enumerate(window_lrc_items):
+            rel_s = max(0.38, round(w_item["time"] - win_start, 3))
+            if idx_w + 1 < len(window_lrc_items):
+                rel_e = min(sing_dur - 0.12, round(window_lrc_items[idx_w + 1]["time"] - win_start - 0.04, 3))
+            else:
+                rel_e = min(sing_dur - 0.12, round(min(w_item["next_time"] - win_start, rel_s + 4.2), 3))
+            rel_e = max(round(rel_s + 0.35, 3), rel_e)
+            anchors_payload.append({"text": w_item["text"], "start": rel_s, "end": rel_e})
+            split_clauses.extend(split_long_lyric_line(w_item["text"], max_words=6))
+        anchors_json.write_text(json.dumps(anchors_payload, indent=2, ensure_ascii=False), encoding="utf-8")
+        lyrics_txt.write_text("\n".join(split_clauses) + "\n", encoding="utf-8")
+        align_cmd += ["--lrc-anchors", str(anchors_json)]
+    elif chosen_lyric_lines:
+        split_clauses = []
         for raw_ln in chosen_lyric_lines:
-            # Strip background parentheticals only if very long
-            cleaned_ln = re.sub(r"\([^\)]{18,}\)", "", raw_ln).strip()
-            split_clauses.extend(split_long_lyric_line(cleaned_ln, max_words=6))
+            ct = clean_sung_line(raw_ln)
+            if ct:
+                split_clauses.extend(split_long_lyric_line(ct, max_words=6))
         if split_clauses:
             lyrics_txt.write_text("\n".join(split_clauses) + "\n", encoding="utf-8")
             align_cmd += ["--lyrics", str(lyrics_txt)]
@@ -731,8 +805,8 @@ def main() -> None:
     subprocess.run(align_cmd, check=True)
     tdata = json.loads(timing_json.read_text(encoding="utf-8"))
 
-    # Safety check: if synced LRC differed from arrangement (low word similarity), re-align without mismatched LRC
-    if chosen_lyric_lines and tdata.get("raw_words"):
+    # Safety check: only fall back if duration was NOT matched to synced LRC and word overlap is tiny
+    if chosen_lyric_lines and not synced_matches_audio and tdata.get("raw_words"):
         raw_join = " ".join(re.sub(r"[^a-z0-9]", "", w["word"].lower()) for w in tdata["raw_words"])
         ref_join = " ".join(re.sub(r"[^a-z0-9 ]", "", ln.lower()) for ln in chosen_lyric_lines)
         ref_join = re.sub(r"\s+", " ", ref_join).strip()

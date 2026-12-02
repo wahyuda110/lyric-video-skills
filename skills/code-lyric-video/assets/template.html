@@ -256,11 +256,13 @@
       const STATUS_H = 46;
       const CODE_AREA_H = Math.max(18, preparedLines.length) * LINE_H + CODE_PAD_TOP * 2;
       const H_IDE = TOP_TITLE_H + TOP_TABS_H + TOP_BREAD_H + CODE_AREA_H + TERM_H + STATUS_H;
+      const TEX_SCALE = 1.72; // Retina supersampling (~2030px wide) for razor-sharp 1080p close-ups + fast GPU upload
 
       const ideCanvas = document.createElement("canvas");
-      ideCanvas.width = W_IDE;
-      ideCanvas.height = H_IDE;
+      ideCanvas.width = Math.round(W_IDE * TEX_SCALE);
+      ideCanvas.height = Math.round(H_IDE * TEX_SCALE);
       const ctx = ideCanvas.getContext("2d", { alpha: true });
+      ctx.setTransform(TEX_SCALE, 0, 0, TEX_SCALE, 0, 0);
 
       const CODE_FONT = `600 ${FONT_SIZE}px "JetBrains Mono", "Cascadia Code", Consolas, monospace`;
       const UI_FONT = `600 23px "Segoe UI", Inter, system-ui, sans-serif`;
@@ -306,32 +308,42 @@
             const tk = ln.tokens[ti];
             if (t < tk.start) break;
 
-            const dur = Math.max(0.015, tk.end - tk.start);
-            const rawProg = Math.min(1.0, Math.max(0.0, (t - tk.start) / dur));
-            // Slight ease-out character cadence
-            const prog = 1.0 - Math.pow(1.0 - rawProg, 1.25);
+            // Cap typing stroke duration <= 0.26s so held vowels finish typing right on vocal attack (never lagging!)
+            const rawSpan = Math.max(0.02, tk.end - tk.start);
+            const typeDur = ("start" in tk && tk.kind !== "punc") ? Math.min(0.26, Math.max(0.055, rawSpan * 0.72)) : Math.min(0.14, rawSpan);
+            const rawProg = Math.min(1.0, Math.max(0.0, (t - tk.start) / typeDur));
+            const prog = 1.0 - Math.pow(1.0 - rawProg, 1.35);
             const totalChars = tk.display.length;
-            const visChars = (rawProg >= 0.995) ? totalChars : Math.max(1, Math.floor(prog * totalChars));
-            const sub = tk.display.slice(0, visChars);
-            const subW = ctx.measureText(sub).width;
+            const exactChars = prog * totalChars;
+            const fullChars = (rawProg >= 0.995) ? totalChars : Math.floor(exactChars);
+            const charFrac = (rawProg >= 0.995) ? 0.0 : (exactChars - fullChars);
+            const visChars = Math.min(totalChars, fullChars + (charFrac > 0.02 ? 1 : 0));
+
+            const fullTokW = ctx.measureText(tk.display).width;
+            const subFullW = ctx.measureText(tk.display.slice(0, fullChars)).width;
+            const nextCharW = (fullChars < totalChars)
+              ? ctx.measureText(tk.display.slice(fullChars, fullChars + 1)).width
+              : 0.0;
 
             activeLine = li;
             activeCol = colChars + visChars;
-            caretX = curX + subW;
+            // Sub-pixel continuous 60fps caret glide (eliminates discrete stair-step jumping!)
+            caretX = curX + Math.min(fullTokW, subFullW + nextCharW * charFrac);
             caretY = lineStates[li].yCenter;
             lineMidX = lineStates[li].baseX + Math.min(460, lineStates[li].fullW * 0.45);
 
-            if (tk.autocomplete && rawProg >= 0.16 && rawProg <= 0.90) {
+            const holdProg = Math.min(1.0, Math.max(0.0, (t - tk.start) / rawSpan));
+            if (tk.autocomplete && holdProg >= 0.08 && holdProg <= 0.88) {
               activeAutocomplete = {
                 items: tk.autocomplete,
-                typed: tk.text.slice(0, Math.max(1, Math.floor(prog * tk.text.length))),
+                typed: tk.text.slice(0, Math.max(1, Math.min(tk.text.length, Math.ceil(prog * tk.text.length)))),
                 x: curX,
                 y: caretY + LINE_H * 0.56,
-                pop: Math.min(1.0, (rawProg - 0.16) / 0.12)
+                pop: Math.min(1.0, (holdProg - 0.08) / 0.12)
               };
             }
 
-            curX += ctx.measureText(tk.display).width;
+            curX += fullTokW;
             colChars += totalChars;
           }
         }
@@ -349,7 +361,8 @@
           if (t >= term.typeStart) {
             const cSpan = Math.max(0.15, term.typeEnd - term.typeStart);
             const cProg = Math.min(1.0, Math.max(0.0, (t - term.typeStart) / cSpan));
-            const nVis = (cProg >= 0.995) ? term.command.length : Math.floor(cProg * term.command.length);
+            const exactTerm = cProg * term.command.length;
+            const nVis = (cProg >= 0.995) ? term.command.length : Math.ceil(exactTerm);
             termTyped = term.command.slice(0, nVis);
           }
 
@@ -358,7 +371,10 @@
             caretX = 56;
             caretY = termTop + 214;
           } else {
-            caretX = 56 + promptW + ctx.measureText(termTyped).width;
+            const cSpan = Math.max(0.15, term.typeEnd - term.typeStart);
+            const cProg = Math.min(1.0, Math.max(0.0, (t - term.typeStart) / cSpan));
+            const fullCmdW = ctx.measureText(term.command).width;
+            caretX = 56 + promptW + fullCmdW * cProg;
             caretY = termTop + 108;
           }
           lineMidX = Math.min(W_IDE * 0.44, caretX);
@@ -378,7 +394,8 @@
         };
       }
 
-      function drawIdeSurface(t, state) {
+      function drawIdeSurface(t, state, smoothCaretX, smoothCaretY) {
+        ctx.setTransform(TEX_SCALE, 0, 0, TEX_SCALE, 0, 0);
         ctx.clearRect(0, 0, W_IDE, H_IDE);
 
         // Rounded glassmorphic IDE window card
@@ -531,20 +548,27 @@
             const tk = ln.tokens[ti];
             if (t < tk.start) break;
 
-            const dur = Math.max(0.015, tk.end - tk.start);
-            const rawProg = Math.min(1.0, Math.max(0.0, (t - tk.start) / dur));
-            const prog = 1.0 - Math.pow(1.0 - rawProg, 1.25);
+            const rawSpan = Math.max(0.02, tk.end - tk.start);
+            const typeDur = ("start" in tk && tk.kind !== "punc") ? Math.min(0.26, Math.max(0.055, rawSpan * 0.72)) : Math.min(0.14, rawSpan);
+            const rawProg = Math.min(1.0, Math.max(0.0, (t - tk.start) / typeDur));
+            const prog = 1.0 - Math.pow(1.0 - rawProg, 1.35);
             const totalChars = tk.display.length;
-            const visChars = (rawProg >= 0.995) ? totalChars : Math.max(1, Math.floor(prog * totalChars));
-            const sub = tk.display.slice(0, visChars);
+            const exactChars = prog * totalChars;
+            const fullChars = (rawProg >= 0.995) ? totalChars : Math.floor(exactChars);
+            const charFrac = (rawProg >= 0.995) ? 0.0 : (exactChars - fullChars);
+
             const fullTokW = ctx.measureText(tk.display).width;
-            const subW = ctx.measureText(sub).width;
+            const subFull = tk.display.slice(0, fullChars);
+            const subFullW = ctx.measureText(subFull).width;
+            const nextCh = (fullChars < totalChars && charFrac > 0.01) ? tk.display.slice(fullChars, fullChars + 1) : "";
+            const nextChW = nextCh ? ctx.measureText(nextCh).width : 0.0;
+            const visW = subFullW + nextChW * charFrac;
 
             // Teal emphasis selection box on key payoff words
-            if (tk.highlight && rawProg > 0.35) {
-              const hlAlpha = Math.min(1.0, (rawProg - 0.35) / 0.30);
+            if (tk.highlight && rawProg > 0.22) {
+              const hlAlpha = Math.min(1.0, (rawProg - 0.22) / 0.28);
               const padX = 3.5;
-              const pillW = subW + padX * 2;
+              const pillW = Math.max(12, visW) + padX * 2;
               roundRectPath(ctx, curX - padX, yMid - LINE_H * 0.36, pillW, LINE_H * 0.72, 6);
               ctx.fillStyle = `rgba(38, 198, 218, ${(0.28 * hlAlpha).toFixed(3)})`;
               ctx.fill();
@@ -554,7 +578,15 @@
             }
 
             ctx.fillStyle = COLORS[tk.kind] || COLORS.id;
-            ctx.fillText(sub, curX, yMid + 1);
+            if (subFull) {
+              ctx.fillText(subFull, curX, yMid + 1);
+            }
+            if (nextCh) {
+              ctx.save();
+              ctx.globalAlpha = Math.min(1.0, charFrac * 1.15);
+              ctx.fillText(nextCh, curX + subFullW, yMid + 1);
+              ctx.restore();
+            }
             curX += fullTokW;
           }
         }
@@ -670,19 +702,21 @@
           ctx.restore();
         }
 
-        // 8. Incandescent Glowing Caret Beam
+        // 8. Incandescent Glowing Caret Beam (120Hz spring-smoothed for silky 60fps glide)
+        const cx = (typeof smoothCaretX === "number") ? smoothCaretX : state.caretX;
+        const cy = (typeof smoothCaretY === "number") ? smoothCaretY : state.caretY;
         const caretPulse = (t > (DATA.pullbackStart || DATA.duration - 2.0))
           ? (0.55 + 0.45 * Math.sin(t * 7.5))
           : 1.0;
 
-        const halo = ctx.createRadialGradient(state.caretX + 2, state.caretY, 2, state.caretX + 2, state.caretY, 95);
-        halo.addColorStop(0.0, `rgba(255, 244, 200, ${(0.88 * caretPulse).toFixed(3)})`);
-        halo.addColorStop(0.32, `rgba(255, 184, 58, ${(0.45 * caretPulse).toFixed(3)})`);
+        const halo = ctx.createRadialGradient(cx + 2, cy, 2, cx + 2, cy, 92);
+        halo.addColorStop(0.0, `rgba(255, 244, 200, ${(0.86 * caretPulse).toFixed(3)})`);
+        halo.addColorStop(0.32, `rgba(255, 184, 58, ${(0.42 * caretPulse).toFixed(3)})`);
         halo.addColorStop(1.0, "rgba(255, 140, 24, 0.0)");
         ctx.fillStyle = halo;
-        ctx.fillRect(state.caretX - 96, state.caretY - 96, 196, 196);
+        ctx.fillRect(cx - 94, cy - 94, 192, 192);
 
-        roundRectPath(ctx, state.caretX, state.caretY - 23, 5.5, 46, 2.8);
+        roundRectPath(ctx, cx, cy - 23, 5.2, 46, 2.6);
         ctx.fillStyle = `rgba(255, 252, 235, ${caretPulse.toFixed(3)})`;
         ctx.fill();
 
@@ -735,12 +769,14 @@
         );
 
         let curU = 0.36, velU = 0;
-        let curV = -0.05, velV = 0;
-        let curDist = 1.28, velDist = 0;
-        let curRx = 0.12, velRx = 0;
-        let curRy = -0.18, velRy = 0;
-        let curRz = -0.02, velRz = 0;
+        let curV = 0.02, velV = 0;
+        let curDist = 1.24, velDist = 0;
+        let curRx = 0.10, velRx = 0;
+        let curRy = -0.16, velRy = 0;
+        let curRz = -0.018, velRz = 0;
         let curDof = 1.0, velDof = 0;
+        let curCu = 0.12, velCu = 0;
+        let curCv = 0.12, velCv = 0;
 
         const dt = 1.0 / SIM_HZ;
         function stepSpring(pos, vel, target, omega, zeta) {
@@ -798,16 +834,18 @@
           }
 
           const isPull = t >= pullStart;
-          const omPos = isPull ? 3.4 : 6.8;
-          const omDist = isPull ? 3.1 : 5.2;
+          const omPos = isPull ? 3.2 : 4.5;
+          const omDist = isPull ? 3.0 : 4.2;
 
-          [curU, velU] = stepSpring(curU, velU, tgtU, omPos, 0.96);
-          [curV, velV] = stepSpring(curV, velV, tgtV, omPos, 0.96);
-          [curDist, velDist] = stepSpring(curDist, velDist, tgtDist, omDist, 0.98);
-          [curRx, velRx] = stepSpring(curRx, velRx, tgtRx, 4.2, 0.95);
-          [curRy, velRy] = stepSpring(curRy, velRy, tgtRy, 4.2, 0.95);
-          [curRz, velRz] = stepSpring(curRz, velRz, tgtRz, 5.0, 0.95);
-          [curDof, velDof] = stepSpring(curDof, velDof, tgtDof, 4.0, 0.98);
+          [curU, velU] = stepSpring(curU, velU, tgtU, omPos, 1.0);
+          [curV, velV] = stepSpring(curV, velV, tgtV, omPos, 1.0);
+          [curDist, velDist] = stepSpring(curDist, velDist, tgtDist, omDist, 1.0);
+          [curRx, velRx] = stepSpring(curRx, velRx, tgtRx, 3.8, 0.98);
+          [curRy, velRy] = stepSpring(curRy, velRy, tgtRy, 3.8, 0.98);
+          [curRz, velRz] = stepSpring(curRz, velRz, tgtRz, 4.4, 0.98);
+          [curDof, velDof] = stepSpring(curDof, velDof, tgtDof, 3.8, 0.99);
+          [curCu, velCu] = stepSpring(curCu, velCu, caretU, 18.0, 0.98);
+          [curCv, velCv] = stepSpring(curCv, velCv, caretV, 16.0, 0.98);
 
           const base = i * CH;
           camTrack[base + 0] = curU;
@@ -817,8 +855,8 @@
           camTrack[base + 4] = curRy;
           camTrack[base + 5] = curRz;
           camTrack[base + 6] = Math.max(0.0, curDof);
-          camTrack[base + 7] = caretU;
-          camTrack[base + 8] = caretV;
+          camTrack[base + 7] = curCu;
+          camTrack[base + 8] = curCv;
         }
       }
 
@@ -971,23 +1009,19 @@
               float screenR = length(ndc * vec2(aspect, 1.0));
 
               float blurAmt = uDof * (
-                0.0068 * smoothstep(0.038, 0.24, lineDist) +
-                0.0024 * smoothstep(0.35, 0.95, screenR)
+                0.0028 * smoothstep(0.115, 0.34, lineDist) +
+                0.0010 * smoothstep(0.55, 1.05, screenR)
               );
-              float caAmt = 0.0022 + uDof * 0.0065 * smoothstep(0.04, 0.30, lineDist);
+              float caAmt = 0.00015 + uDof * 0.0018 * smoothstep(0.13, 0.36, lineDist);
 
               vec3 ideCol = sampleIdeChromatic(ideUV, blurAmt, caAmt);
 
               // Optical warm torch halation centered on the live caret
               vec2 dCaret = (ideUV - uCaretUV) * vec2(uPlaneSize.x, uPlaneSize.y);
-              float torch = exp(-length(dCaret) * 8.5) * 0.24 + exp(-length(dCaret) * 26.0) * 0.34;
+              float torch = exp(-length(dCaret) * 9.0) * 0.22 + exp(-length(dCaret) * 28.0) * 0.30;
               ideCol += vec3(1.0, 0.72, 0.28) * torch;
 
-              // Subtle monitor subpixel / CRT scanline texture
-              float scan = 0.975 + 0.025 * sin(ideUV.y * uPlaneSize.y * 920.0);
-              ideCol *= scan;
-
-              float edgeMask = 1.0 - smoothstep(-0.0025, 0.0025, sdf);
+              float edgeMask = 1.0 - smoothstep(-0.0020, 0.0020, sdf);
               col = mix(col, ideCol, edgeMask);
             }
           }
@@ -1033,6 +1067,11 @@
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      const anisoExt = gl.getExtension("EXT_texture_filter_anisotropic") || gl.getExtension("WEBKIT_EXT_texture_filter_anisotropic");
+      if (anisoExt) {
+        const maxAniso = gl.getParameter(anisoExt.MAX_TEXTURE_MAX_ANISOTROPY_EXT);
+        gl.texParameterf(gl.TEXTURE_2D, anisoExt.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, maxAniso));
+      }
 
       const uLoc = {
         uIdeTex: gl.getUniformLocation(prog, "uIdeTex"),
@@ -1067,15 +1106,15 @@
         const clampedT = Math.max(0.0, Math.min(DATA.duration, Number(t) || 0.0));
         resizeViewport();
 
+        const cam = sampleCamera(clampedT);
         const state = evaluateIdeState(clampedT);
-        drawIdeSurface(clampedT, state);
+        drawIdeSurface(clampedT, state, cam[7] * W_IDE, cam[8] * H_IDE);
 
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, ideTex);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, ideCanvas);
         gl.generateMipmap(gl.TEXTURE_2D);
 
-        const cam = sampleCamera(clampedT);
         gl.useProgram(prog);
         gl.uniform1i(uLoc.uIdeTex, 0);
         gl.uniform2f(uLoc.uRes, glCanvas.width, glCanvas.height);
