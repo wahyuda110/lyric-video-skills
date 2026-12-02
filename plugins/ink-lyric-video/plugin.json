@@ -1,0 +1,12 @@
+{
+  "name": "ink-lyric-video",
+  "displayName": "Ink (3D Fountain-Pen Book Lyric Video)",
+  "version": "1.0.0",
+  "logo": "assets/logo.svg",
+  "description": "Style video lirik 'Ink': 60fps 9:16 3D open journal & wet fountain-pen handwriting lyric video with embedded authentic cursive penmanship, live gold nib + cast shadow, wet-to-dry ink physics, sunlight gobos, smooth 120Hz spring camera, and wide book pull-back.",
+  "suggestedPrompts": [
+    "/ink-lyric-video https://youtu.be/uP_iLS38Tdo",
+    "Buat video lirik tulis tangan tinta di kertas buku dari MP3 ini",
+    "Bikin video lirik style Ink 60fps smooth dari lagu ini"
+  ]
+}
