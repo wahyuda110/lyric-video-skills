@@ -284,12 +284,15 @@ def main() -> None:
     print(f"[1/3] Loading Whisper model '{args.model}'...", flush=True)
     model = whisper.load_model(args.model)
 
-    decode_opts = {"word_timestamps": True, "condition_on_previous_text": False}
+    decode_opts = {
+        "word_timestamps": True,
+        "condition_on_previous_text": False,
+        "compression_ratio_threshold": None,
+        "logprob_threshold": None,
+        "no_speech_threshold": 0.90,
+    }
     if args.language:
         decode_opts["language"] = args.language
-    if args.lyrics:
-        ref_preview = Path(args.lyrics).read_text(encoding="utf-8")[:400]
-        decode_opts["initial_prompt"] = ref_preview
 
     print(f"[2/3] Transcribing '{audio_path.name}' ({duration:.2f}s)...", flush=True)
     result = model.transcribe(str(audio_path), **decode_opts)

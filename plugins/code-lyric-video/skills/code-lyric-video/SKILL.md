@@ -8,15 +8,21 @@ argument-hint: "<youtube-url-or-audio-file> [optional timestamp or lyric prefere
 
 Turns any **YouTube / Music URL** or **uploaded audio file (`.mp3`/`.wav`/`.m4a`/`.mp4`)** into a vertical `1080×1920` (`9:16`, `60 fps`) 3D VS Code / TypeScript Lyric Video. Every sung word types character-by-character in millisecond vocal sync inside a floating 3D dark IDE card with critically-damped 120Hz spring camera tracking, warm incandescent caret bloom, VS Code IntelliSense autocomplete popups, cyan-teal emphasis word pills, optical depth-of-field + RGB chromatic aberration, and an integrated `TERMINAL` (`bun run <song>.ts` → `✓ selesai — 0 galat`) wide pull-back finale.
 
-## Default Autonomous Trigger Behavior (`/code-lyric-video <link-or-mp3>`)
+## Default Autonomous Trigger Behavior (`/code-lyric-video <link-or-mp3>`) — Quota-Saving 1-Turn Fast Path
 
-Whenever the user invokes `/code-lyric-video` with a YouTube URL or audio file — **even without any extra prompt** — ALWAYS execute this complete end-to-end flow automatically:
+Whenever the user invokes `/code-lyric-video` with a YouTube URL or audio file — **even without any extra prompt** — ALWAYS execute the **One-Shot Fast Generator (`scripts/make_lyric_video.py`)** in a **SINGLE command** first so you save ~85–90% of AI context/vision quota (never read huge JSON files or multiple PNG stills into context unless debugging a custom edit!):
 
-1. **Auto-Select Best Hook / Reff / Emotional Climax (`45–55s`):**
-   - Unless the user explicitly specifies exact start/end timestamps, ALWAYS analyze the full song first (`fetch_audio.py` YouTube *Most Replayed* heatmap + `align_lyrics.py --discover-hooks` + lyrical meaning) and **automatically choose the #1 best segment** (the most touching emotional climax, viral hook, or main chorus/reff, ideally ending on a `3–5s` instrumental drop/swell for the terminal execution + wide pull-back).
-   - Always include a brief **"Bagian Lirik Terbaik yang Dipilih"** summary in your final response explaining why that timestamp range wins (plus 1–2 alternative sections if they want a Part 2).
-2. **Build & Render End-to-End (`1080×1920` @ `60 fps`):**
-   - Slice the chosen segment cleanly (`0.2s` fade-in, `1.2s` fade-out), lock word-level timestamps to verified lyrics, compile `index.html`, run look-stills visual QC, and render the `60 fps` MP4.
+```bash
+python -u "<SKILL_DIR>/scripts/make_lyric_video.py" "<youtube_url_or_audio_path>" --style coding --fps 60 --workers 4
+```
+
+*(Optional flags if requested by user: `--start <sec> --end <sec>`, `--title "Artist - Title"`, `--workspace "<DIR>"`.)*
+
+Once that single command finishes, read its printed summary from stdout and immediately present:
+1. **"Bagian Lirik Terbaik yang Dipilih"** (selected timestamp range, why it won, + alternate sections printed by the script).
+2. Clickable links to `<slug>_coding_60fps.mp4`, `index.html`, and `_verify_sheet.jpg`.
+
+*(Use the manual step-by-step workflow below ONLY if the user asks for custom hand-written TypeScript code lines or custom styling tweaks.)*
 
 ---
 

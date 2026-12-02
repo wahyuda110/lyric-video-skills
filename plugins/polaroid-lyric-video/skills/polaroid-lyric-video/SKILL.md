@@ -8,15 +8,21 @@ argument-hint: "<youtube-url-or-audio-file> [optional timestamp or lyric prefere
 
 Turns any **YouTube / Music URL** or **uploaded audio file (`.mp3`/`.wav`/`.m4a`/`.mp4`)** into a vertical `1080×1920` (`9:16`, `60 fps`) 3D Analog Polaroid & Darkroom Journal Lyric Video. Stanzas unfold on a warm walnut darkroom desk with developing instant Polaroid gouache illustrations, pinned cream/kraft paper notes, a wide ruled climax journal sheet, crimson memory threads, spinning 45-RPM vinyl disc, 35mm Portra film strip, word-synced fountain-pen circles/underlines & amber marker highlights, 120Hz 3D spring camera glides, shallow `f/1.4` DoF, tungsten dust bokeh, and 35mm film grain.
 
-## Default Autonomous Trigger Behavior (`/polaroid-lyric-video <link-or-mp3>`)
+## Default Autonomous Trigger Behavior (`/polaroid-lyric-video <link-or-mp3>`) — Quota-Saving 1-Turn Fast Path
 
-Whenever the user invokes `/polaroid-lyric-video` with a YouTube URL or audio file — **even without any extra prompt** — ALWAYS execute this complete end-to-end flow automatically:
+Whenever the user invokes `/polaroid-lyric-video` with a YouTube URL or audio file — **even without any extra prompt** — ALWAYS execute the **One-Shot Fast Generator (`scripts/make_lyric_video.py`)** in a **SINGLE command** first so you save ~85–90% of AI context/vision quota (never read huge JSON files or multiple PNG stills into context unless debugging a custom edit!):
 
-1. **Auto-Select Most Touching / Hook / Reff Climax (`45–59s`):**
-   - Unless the user explicitly specifies exact start/end timestamps, ALWAYS analyze the full song first (`fetch_audio.py` YouTube *Most Replayed* heatmap + `align_lyrics.py --discover-hooks` + emotional lyric structure) and **automatically choose the #1 most touching / viral / chorus-plus-bridge climax** (ideally with a `3.5–5.0s` instrumental/vocal swell at the end for the full-board 3D wide pull-back).
-   - Always include a brief **"Bagian Lirik Terbaik yang Dipilih"** explanation in your final response (plus 1–2 alternate sections).
-2. **Build & Render End-to-End (`1080×1920` @ `60 fps`):**
-   - Slice `clip.mp3` cleanly (`0.25s` fade-in, `1.35s` fade-out), lock word-level timestamps + post-pause vocal onsets against verified lyrics, compile `index.html`, check look-stills, and render the `60 fps` MP4.
+```bash
+python -u "<SKILL_DIR>/scripts/make_lyric_video.py" "<youtube_url_or_audio_path>" --style polaroid --fps 60 --workers 4
+```
+
+*(Optional flags if requested by user: `--start <sec> --end <sec>`, `--title "Artist - Title"`, `--workspace "<DIR>"`.)*
+
+Once that single command finishes, read its printed summary from stdout and immediately present:
+1. **"Bagian Lirik Terbaik yang Dipilih"** (selected timestamp range, why it won, + alternate sections printed by the script).
+2. Clickable links to `<slug>_polaroid_60fps.mp4`, `index.html`, and `_verify_sheet.jpg`.
+
+*(Use the manual step-by-step workflow below ONLY if the user asks for custom card layouts or custom stamp text.)*
 
 ---
 

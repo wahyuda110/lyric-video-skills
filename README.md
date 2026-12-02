@@ -21,6 +21,24 @@ Mendukung penuh **Claude Code**, **Gemini CLI**, dan **Google Antigravity**.
 - **Lirik Resmi Kredibel (`LRCLIB.net`) + Word-Level Vocal Sync**: Mengambil lirik resmi + *synced LRC* dari `LRCLIB.net` (`fetch_lyrics.py`) sebelum digabungkan dengan OpenAI Whisper (`--model turbo`) dan deteksi energi frekuensi vokal (`320–3400 Hz`), sehingga **0% kata salah dengar/typo** dan setiap kata muncul tepat di milidetik penyanyi mulai bernyanyi.
 - **True 3D Perspective + 120Hz Spring Camera**: Seluruh adegan dirender di ruang 3D WebGL2 dengan kamera *critically-damped spring* halus `60 fps` serta ditutup *wide 3D pull-back*.
 - **Multi-Worker Hardware GPU Render**: Merender paralel 4 worker memakai GPU lokal (`Direct3D11` di Windows, `Metal` di macOS, `EGL` di Linux) langsung menjadi H.264 `BT.709` siap upload ke TikTok, Instagram Reels, dan YouTube Shorts.
+- **Mode *One-Shot Zero-Quota CLI* (`make_video.py`)**: Bisa dijalankan langsung dari Terminal/PowerShell **tanpa memakan kuota token AI sama sekali (0% kuota)**, atau dijalankan dalam **1 putaran (*1-Turn Fast Path*)** di dalam AI Agent untuk menghemat ~85–90% token!
+
+---
+
+## Mode Cepat *Zero-Quota* (Langsung dari Terminal Tanpa Kuota AI)
+
+Kalau ingin membuat video 100% lokal tanpa memakai kuota Claude / Gemini / Antigravity sama sekali, jalankan `make_video.py`:
+
+```powershell
+# Style Coding (3D VS Code TypeScript IDE)
+python make_video.py "https://youtu.be/4cauU2IpFyA" --style coding
+
+# Style Ink (Buku Tulis Spiral & Tinta Gel Asli)
+python make_video.py "https://youtu.be/lEi_XBg2Fpk" --style ink
+
+# Style Polaroid (3D Analog Scrapbook & Darkroom)
+python make_video.py "./lagu.mp3" --title "Enau - Sesi Potret" --style polaroid
+```
 
 ---
 

@@ -8,16 +8,21 @@ argument-hint: "<youtube-url-or-audio-file> [optional timestamp or lyric prefere
 
 Turns any **YouTube / Music URL** or **uploaded audio file (`.mp3`/`.wav`/`.m4a`/`.mp4`)** into a vertical `1080×1920` (`9:16`, `60 fps`) Photorealistic Spiral Notebook Handwriting Lyric Video. Lyrics appear directly onto bright natural-daylight spiral-bound notebook paper (`TGL,  /  /   S□ S□` printed header, twin glossy black metal wire rings, charcoal-grey ruled lines) written in neat, ultra-legible upright human print (`Shadows Into Light Two`, embedded offline) with realistic `0.5mm` dark blue-black gel-pen ink physics — **zero pen graphic, zero cheesy stickers** — tracked by a butter-smooth `"Coding"`-style 120Hz 3D spring macro camera and wide finale pull-back.
 
-## Default Autonomous Trigger Behavior (`/ink-lyric-video <link-or-mp3>`)
+## Default Autonomous Trigger Behavior (`/ink-lyric-video <link-or-mp3>`) — Quota-Saving 1-Turn Fast Path
 
-Whenever the user invokes `/ink-lyric-video` with a YouTube URL or audio file — **even without any extra prompt** — ALWAYS execute this complete end-to-end flow automatically:
+Whenever the user invokes `/ink-lyric-video` with a YouTube URL or audio file — **even without any extra prompt** — ALWAYS execute the **One-Shot Fast Generator (`scripts/make_lyric_video.py`)** in a **SINGLE command** first so you save ~85–90% of AI context/vision quota (never read huge JSON files or multiple PNG stills into context unless debugging a custom edit!):
 
-1. **Fetch Verified Official Lyrics (`fetch_lyrics.py` via LRCLIB):**
-   - NEVER guess lyrics from Whisper alone. Always run `scripts/fetch_lyrics.py --query "<Artist - Title>"` first (falling back to `search_web` only if an obscure indie/local track is absent from LRCLIB) so 100% of the words match official credible lyrics.
-2. **Auto-Select Best Hook / Reff / Most Replayed Peak (`42–55s`):**
-   - Combine YouTube's *Most Replayed* heatmap (`source_info.json`), LRCLIB's synced chorus timestamps (`verified_lyrics.json`), and `align_lyrics.py --discover-hooks` to pick the #1 strongest chorus/hook/emotional peak (ending with `3–4s` of instrumental room for the wide notebook pull-back), and explain briefly why that part was chosen.
-3. **Build & Render End-to-End (`1080×1920` @ `60 fps`):**
-   - Slice `clip.mp3` cleanly (`0.2s` fade-in, `1.2s` fade-out), lock word-level timestamps against the verified official lyrics, compile `index.html`, verify preview stills, and render the `60 fps` MP4.
+```bash
+python -u "<SKILL_DIR>/scripts/make_lyric_video.py" "<youtube_url_or_audio_path>" --style ink --fps 60 --workers 4
+```
+
+*(Optional flags if requested by user: `--start <sec> --end <sec>`, `--title "Artist - Title"`, `--workspace "<DIR>"`.)*
+
+Once that single command finishes, read its printed summary from stdout and immediately present:
+1. **"Bagian Lirik Terbaik yang Dipilih"** (selected timestamp range, why it won, + alternate sections printed by the script).
+2. Clickable links to `<slug>_ink_60fps.mp4`, `index.html`, and `_verify_sheet.jpg`.
+
+*(Use the manual step-by-step workflow below ONLY if the user asks for custom date headers or manual line breaks.)*
 
 ---
 
