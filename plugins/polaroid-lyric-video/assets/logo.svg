@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="wood" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2B1E17"/>
+      <stop offset="100%" stop-color="#17100C"/>
+    </linearGradient>
+    <linearGradient id="sunset" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#3A2838"/>
+      <stop offset="55%" stop-color="#C86D44"/>
+      <stop offset="100%" stop-color="#F2B866"/>
+    </linearGradient>
+  </defs>
+  <rect x="14" y="14" width="100" height="100" rx="22" fill="url(#wood)" stroke="#E6B873" stroke-opacity="0.4" stroke-width="2.5"/>
+  <g transform="rotate(-5 64 64)">
+    <rect x="31" y="24" width="66" height="80" rx="4" fill="#F8F3E8"/>
+    <rect x="37" y="31" width="54" height="50" rx="2" fill="url(#sunset)"/>
+    <circle cx="74" cy="46" r="7" fill="#FFF3D1" opacity="0.9"/>
+    <path d="M37 72 Q52 63 66 70 T91 67 L91 81 L37 81 Z" fill="#231715"/>
+    <rect x="52" y="19" width="24" height="9" rx="1.5" fill="#E5CFA3" opacity="0.82"/>
+    <path d="M43 91 H76" stroke="#3A2A22" stroke-width="3.2" stroke-linecap="round"/>
+    <path d="M43 97 H64" stroke="#C94A38" stroke-width="2.6" stroke-linecap="round"/>
+  </g>
+</svg>

@@ -1,0 +1,12 @@
+{
+  "name": "code-lyric-video",
+  "displayName": "Coding (3D IDE Lyric Video)",
+  "version": "1.1.0",
+  "logo": "assets/logo.svg",
+  "description": "Style video lirik 'Coding': 60fps 9:16 3D glowing VS Code / TypeScript lyric video synced word-by-word with spring camera tracking, IntelliSense popups, WebGL2 lens bloom, chromatic aberration, and terminal execution outro.",
+  "suggestedPrompts": [
+    "Buat video lirik koding 3D smooth 60fps dari file MP3 ini",
+    "Ubah lagu dan lirik ini jadi video lirik VS Code TypeScript glowing",
+    "Render code lyric video 9:16 lengkap dengan efek autocomplete dan terminal bun run"
+  ]
+}

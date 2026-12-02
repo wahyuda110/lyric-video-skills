@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+output/
+stills/
+_chunk_*.mp4
+_pchunk_*.mp4
+_terminal_clicks.wav
+_shutter_sfx.wav

@@ -1,0 +1,12 @@
+{
+  "name": "polaroid-lyric-video",
+  "displayName": "Polaroid (3D Analog Scrapbook Lyric Video)",
+  "version": "1.0.0",
+  "logo": "assets/logo.svg",
+  "description": "Style video lirik 'Polaroid': 60fps 9:16 3D analog Polaroid & darkroom journal scrapbook lyric video with developing photo illustrations, word-synced vintage typewriter & fountain-pen ink highlights, red memory threads, tungsten dust bokeh, and 35mm film grain.",
+  "suggestedPrompts": [
+    "Buat video lirik pakai style Polaroid dari MP3 ini",
+    "Bikin video lirik estetik analog potret & jurnal 3D 60fps",
+    "Ubah lagu galau/indie ini jadi video lirik Polaroid scrapbook 9:16"
+  ]
+}

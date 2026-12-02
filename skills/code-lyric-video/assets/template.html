@@ -1,0 +1,1180 @@
+<!DOCTYPE html>
+<!-- Style: Coding — 3D IDE Lyric Video Engine (WebGL2 + 120Hz Spring Camera) -->
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Code Lyric Video</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #090a12;
+      font-family: "JetBrains Mono", "Cascadia Code", "Fira Code", Consolas, monospace;
+      user-select: none;
+    }
+    #glCanvas {
+      width: 100vw;
+      height: 100vh;
+      display: block;
+    }
+    #debugBar {
+      position: fixed;
+      left: 16px;
+      right: 16px;
+      bottom: 16px;
+      padding: 10px 14px;
+      background: rgba(14, 16, 26, 0.88);
+      border: 1px solid rgba(255, 213, 79, 0.35);
+      border-radius: 10px;
+      color: #f8fafc;
+      font-size: 13px;
+      display: none;
+      align-items: center;
+      gap: 12px;
+      z-index: 20;
+      backdrop-filter: blur(8px);
+    }
+    #debugBar.visible { display: flex; }
+    #scrub { flex: 1; accent-color: #ffb300; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <canvas id="glCanvas"></canvas>
+  <audio id="songAudio" preload="auto"></audio>
+  <div id="debugBar">
+    <span id="timeLabel">00.00s</span>
+    <input id="scrub" type="range" min="0" max="20" step="0.016" value="0" />
+    <span id="metaLabel">60 FPS</span>
+  </div>
+
+  <script>
+    // =========================================================================
+    // REPLACE window.SONG_DATA PER PROJECT (100% data-driven)
+    // Token kinds: "kw" | "fn" | "prop" | "str" | "id" | "punc" | "cmt"
+    // Sung tokens carry { text, kind, start, end, highlight?, autocomplete? }
+    // Structural tokens carry { text, kind } (auto-timed cleanly to neighbors)
+    // =========================================================================
+    window.SONG_DATA = window.SONG_DATA || {
+      fileName: "neonPulse.ts",
+      secondaryTab: "midnightRun.ts",
+      artistTitle: "AURORA DRIVE",
+      breadcrumbPkg: "auroraDrive",
+      fnName: "neonPulse",
+      audioSrc: "",
+      duration: 18.0,
+      pullbackStart: 15.2,
+      terminal: {
+        promptPath: "~/aurora-drive",
+        command: "bun run neonPulse.ts",
+        typeStart: 12.6,
+        typeEnd: 14.3,
+        outputTime: 14.55,
+        outputText: "✓ selesai — 0 galat"
+      },
+      lines: [
+        { indent: 0, tokens: [
+          { text: "async ", kind: "kw" },
+          { text: "function ", kind: "kw" },
+          { text: "neonPulse", kind: "fn", start: 0.45, end: 0.95 },
+          { text: "() {", kind: "punc" }
+        ]},
+        { indent: 1, tokens: [
+          { text: "while ", kind: "kw" },
+          { text: "(", kind: "punc" },
+          { text: "city", kind: "id", start: 1.05, end: 1.38 },
+          { text: ".", kind: "punc" },
+          { text: "lights", kind: "fn", start: 1.40, end: 1.78 },
+          { text: "(", kind: "punc" },
+          { text: "keep", kind: "id", start: 1.82, end: 2.12 },
+          { text: ", ", kind: "punc" },
+          { text: "burning", kind: "id", start: 2.15, end: 2.62, autocomplete: ["burning", "bright", "bound"] },
+          { text: ").", kind: "punc" },
+          { text: "tonight", kind: "prop", start: 2.66, end: 3.18, highlight: true },
+          { text: ") {", kind: "punc" }
+        ]},
+        { indent: 2, tokens: [
+          { text: "we", kind: "id", start: 3.30, end: 3.55 },
+          { text: ".", kind: "punc" },
+          { text: "chase", kind: "fn", start: 3.58, end: 3.96 },
+          { text: "(", kind: "punc" },
+          { text: "every", kind: "id", start: 4.00, end: 4.35 },
+          { text: ", ", kind: "punc" },
+          { text: "shadow", kind: "str", quote: true, start: 4.38, end: 4.88 },
+          { text: ").", kind: "punc" },
+          { text: "into", kind: "fn", start: 4.92, end: 5.22 },
+          { text: "(", kind: "punc" },
+          { text: "gold", kind: "prop", start: 5.25, end: 5.75, highlight: true },
+          { text: ");", kind: "punc" }
+        ]},
+        { indent: 2, tokens: [
+          { text: "no", kind: "kw", start: 5.90, end: 6.15 },
+          { text: ".", kind: "punc" },
+          { text: "fear", kind: "fn", start: 6.18, end: 6.55 },
+          { text: "(", kind: "punc" },
+          { text: "when", kind: "id", start: 6.58, end: 6.85 },
+          { text: ", ", kind: "punc" },
+          { text: "the", kind: "id", start: 6.88, end: 7.08 },
+          { text: ").", kind: "punc" },
+          { text: "skyline", kind: "fn", start: 7.12, end: 7.68, autocomplete: ["skyline", "signal", "spark"] },
+          { text: "(", kind: "punc" },
+          { text: "turns", kind: "id", start: 7.72, end: 8.05 },
+          { text: ", ", kind: "punc" },
+          { text: "cold", kind: "prop", start: 8.08, end: 8.55 },
+          { text: ");", kind: "punc" }
+        ]},
+        { indent: 1, tokens: [{ text: "}", kind: "punc" }] },
+        { indent: 0, tokens: [] },
+        { indent: 1, tokens: [
+          { text: "if ", kind: "kw" },
+          { text: "(", kind: "punc" },
+          { text: "hearts", kind: "id", start: 8.75, end: 9.12 },
+          { text: ".", kind: "punc" },
+          { text: "run", kind: "fn", start: 9.15, end: 9.45 },
+          { text: "(", kind: "punc" },
+          { text: "out", kind: "id", start: 9.48, end: 9.76 },
+          { text: ", ", kind: "punc" },
+          { text: "of", kind: "kw", start: 9.78, end: 9.98 },
+          { text: ").", kind: "punc" },
+          { text: "time", kind: "prop", start: 10.02, end: 10.48, highlight: true },
+          { text: ") {", kind: "punc" }
+        ]},
+        { indent: 2, tokens: [
+          { text: "return ", kind: "kw", start: 10.60, end: 10.96 },
+          { text: "our", kind: "id", start: 11.00, end: 11.25 },
+          { text: ".", kind: "punc" },
+          { text: "echoes", kind: "fn", start: 11.28, end: 11.74, autocomplete: ["echoes", "embers", "eternal"] },
+          { text: "(", kind: "punc" },
+          { text: "alive", kind: "prop", start: 11.78, end: 12.32, highlight: true },
+          { text: ");", kind: "punc" }
+        ]},
+        { indent: 1, tokens: [{ text: "}", kind: "punc" }] },
+        { indent: 0, tokens: [{ text: "}", kind: "punc" }] }
+      ]
+    };
+
+    (() => {
+      const params = new URLSearchParams(location.search);
+      const isClean = params.get("clean") === "1";
+      const isDebug = params.get("debug") === "1";
+
+      const glCanvas = document.getElementById("glCanvas");
+      const audioEl = document.getElementById("songAudio");
+      const debugBar = document.getElementById("debugBar");
+      const scrubEl = document.getElementById("scrub");
+      const timeLabel = document.getElementById("timeLabel");
+
+      if (isDebug && !isClean) debugBar.classList.add("visible");
+
+      const DATA = window.SONG_DATA;
+      if (DATA.audioSrc) audioEl.src = DATA.audioSrc;
+
+      // -----------------------------------------------------------------------
+      // 1. Auto-compile token schedule so structural tokens type seamlessly
+      // -----------------------------------------------------------------------
+      const COLORS = {
+        kw:   "#FF7043",
+        fn:   "#FFD54F",
+        prop: "#4DD0E1",
+        str:  "#FF8A9E",
+        id:   "#F4F6FB",
+        punc: "#CBD5E1",
+        cmt:  "#64748B"
+      };
+
+      const preparedLines = DATA.lines.map((ln, lineIdx) => {
+        const toks = (ln.tokens || []).map((tk) => {
+          const display = tk.quote ? `"${tk.text}"` : tk.text;
+          return { ...tk, display };
+        });
+        return { indent: ln.indent || 0, lineNumber: lineIdx + 1, tokens: toks };
+      });
+
+      // Assign exact start/end to every structural token based on neighboring timed words
+      let lastEnd = 0.20;
+      for (let li = 0; li < preparedLines.length; li++) {
+        const toks = preparedLines[li].tokens;
+        for (let ti = 0; ti < toks.length; ti++) {
+          const tk = toks[ti];
+          if (typeof tk.start === "number" && typeof tk.end === "number") {
+            lastEnd = Math.max(lastEnd, tk.end);
+            continue;
+          }
+          // Look ahead for next timed token
+          let nextTimed = null;
+          for (let lj = li; lj < preparedLines.length && !nextTimed; lj++) {
+            const startTj = (lj === li) ? ti + 1 : 0;
+            for (let tj = startTj; tj < preparedLines[lj].tokens.length; tj++) {
+              if (typeof preparedLines[lj].tokens[tj].start === "number") {
+                nextTimed = preparedLines[lj].tokens[tj];
+                break;
+              }
+            }
+          }
+          if (nextTimed && ti < toks.length - 1) {
+            // Leading structural syntax on a line: type rapidly right before the sung word
+            const leadDur = Math.min(0.16, Math.max(0.04, (nextTimed.start - lastEnd) * 0.65));
+            tk.end = nextTimed.start - 0.005;
+            tk.start = Math.max(0.05, tk.end - leadDur);
+          } else {
+            // Trailing punctuation / closing brace: snap in right after previous word
+            tk.start = lastEnd + 0.008;
+            tk.end = lastEnd + 0.065;
+            lastEnd = tk.end;
+          }
+        }
+      }
+
+      // Compute terminal keystroke schedule for SFX + visual typing
+      const term = DATA.terminal || null;
+      const terminalKeystrokes = [];
+      if (term && term.command) {
+        const nChars = term.command.length;
+        const span = Math.max(0.25, term.typeEnd - term.typeStart);
+        for (let i = 0; i < nChars; i++) {
+          terminalKeystrokes.push(Number((term.typeStart + (span * i) / nChars).toFixed(4)));
+        }
+        // Enter keystroke right before output appears
+        terminalKeystrokes.push(Number(Math.max(term.typeEnd + 0.04, (term.outputTime || term.typeEnd + 0.18) - 0.05).toFixed(4)));
+      }
+
+      // -----------------------------------------------------------------------
+      // 2. Offscreen Supersampled IDE Canvas2D Setup
+      // -----------------------------------------------------------------------
+      const W_IDE = 1180;
+      const TOP_TITLE_H = 54;
+      const TOP_TABS_H = 56;
+      const TOP_BREAD_H = 44;
+      const CODE_PAD_TOP = 28;
+      const LINE_H = 58;
+      const FONT_SIZE = 34;
+      const GUTTER_W = 94;
+      const INDENT_PX = 38;
+      const TERM_H = term ? 270 : 0;
+      const STATUS_H = 46;
+      const CODE_AREA_H = Math.max(18, preparedLines.length) * LINE_H + CODE_PAD_TOP * 2;
+      const H_IDE = TOP_TITLE_H + TOP_TABS_H + TOP_BREAD_H + CODE_AREA_H + TERM_H + STATUS_H;
+
+      const ideCanvas = document.createElement("canvas");
+      ideCanvas.width = W_IDE;
+      ideCanvas.height = H_IDE;
+      const ctx = ideCanvas.getContext("2d", { alpha: true });
+
+      const CODE_FONT = `600 ${FONT_SIZE}px "JetBrains Mono", "Cascadia Code", Consolas, monospace`;
+      const UI_FONT = `600 23px "Segoe UI", Inter, system-ui, sans-serif`;
+      const UI_MONO = `600 24px "JetBrains Mono", Consolas, monospace`;
+
+      function roundRectPath(c, x, y, w, h, r) {
+        const rr = Math.min(r, w * 0.5, h * 0.5);
+        c.beginPath();
+        c.moveTo(x + rr, y);
+        c.arcTo(x + w, y, x + w, y + h, rr);
+        c.arcTo(x + w, y + h, x, y + h, rr);
+        c.arcTo(x, y + h, x, y, rr);
+        c.arcTo(x, y, x + w, y, rr);
+        c.closePath();
+      }
+
+      // Evaluate exact IDE state + caret position at timestamp t
+      function evaluateIdeState(t) {
+        ctx.font = CODE_FONT;
+        let activeLine = 0;
+        let activeCol = 1;
+        let caretX = GUTTER_W + 20;
+        let caretY = TOP_TITLE_H + TOP_TABS_H + TOP_BREAD_H + CODE_PAD_TOP + LINE_H * 0.5;
+        let lineMidX = GUTTER_W + 260;
+        let activeAutocomplete = null;
+        let inTerminal = false;
+
+        // Measure full line widths for camera framing balance
+        const lineStates = preparedLines.map((ln, li) => {
+          const baseX = GUTTER_W + 18 + ln.indent * INDENT_PX;
+          let fullW = 0;
+          for (const tk of ln.tokens) fullW += ctx.measureText(tk.display).width;
+          return { baseX, fullW, yCenter: TOP_TITLE_H + TOP_TABS_H + TOP_BREAD_H + CODE_PAD_TOP + (li + 0.5) * LINE_H };
+        });
+
+        // Walk tokens to find latest visible character
+        for (let li = 0; li < preparedLines.length; li++) {
+          const ln = preparedLines[li];
+          let curX = lineStates[li].baseX;
+          let colChars = ln.indent * 2 + 1;
+
+          for (let ti = 0; ti < ln.tokens.length; ti++) {
+            const tk = ln.tokens[ti];
+            if (t < tk.start) break;
+
+            const dur = Math.max(0.015, tk.end - tk.start);
+            const rawProg = Math.min(1.0, Math.max(0.0, (t - tk.start) / dur));
+            // Slight ease-out character cadence
+            const prog = 1.0 - Math.pow(1.0 - rawProg, 1.25);
+            const totalChars = tk.display.length;
+            const visChars = (rawProg >= 0.995) ? totalChars : Math.max(1, Math.floor(prog * totalChars));
+            const sub = tk.display.slice(0, visChars);
+            const subW = ctx.measureText(sub).width;
+
+            activeLine = li;
+            activeCol = colChars + visChars;
+            caretX = curX + subW;
+            caretY = lineStates[li].yCenter;
+            lineMidX = lineStates[li].baseX + Math.min(460, lineStates[li].fullW * 0.45);
+
+            if (tk.autocomplete && rawProg >= 0.16 && rawProg <= 0.90) {
+              activeAutocomplete = {
+                items: tk.autocomplete,
+                typed: tk.text.slice(0, Math.max(1, Math.floor(prog * tk.text.length))),
+                x: curX,
+                y: caretY + LINE_H * 0.56,
+                pop: Math.min(1.0, (rawProg - 0.16) / 0.12)
+              };
+            }
+
+            curX += ctx.measureText(tk.display).width;
+            colChars += totalChars;
+          }
+        }
+
+        // Check if terminal execution phase is active
+        let termTyped = "";
+        let termShowOutput = false;
+        if (term && t >= term.typeStart - 0.22) {
+          inTerminal = true;
+          const termTop = TOP_TITLE_H + TOP_TABS_H + TOP_BREAD_H + CODE_AREA_H;
+          const promptStr = `${term.promptPath} ➜ `;
+          ctx.font = `600 33px "JetBrains Mono", Consolas, monospace`;
+          const promptW = ctx.measureText(promptStr).width;
+
+          if (t >= term.typeStart) {
+            const cSpan = Math.max(0.15, term.typeEnd - term.typeStart);
+            const cProg = Math.min(1.0, Math.max(0.0, (t - term.typeStart) / cSpan));
+            const nVis = (cProg >= 0.995) ? term.command.length : Math.floor(cProg * term.command.length);
+            termTyped = term.command.slice(0, nVis);
+          }
+
+          if (t >= (term.outputTime || term.typeEnd + 0.2)) {
+            termShowOutput = true;
+            caretX = 56;
+            caretY = termTop + 214;
+          } else {
+            caretX = 56 + promptW + ctx.measureText(termTyped).width;
+            caretY = termTop + 108;
+          }
+          lineMidX = Math.min(W_IDE * 0.44, caretX);
+        }
+
+        return {
+          activeLine,
+          activeCol,
+          caretX,
+          caretY,
+          lineMidX,
+          activeAutocomplete,
+          inTerminal,
+          termTyped,
+          termShowOutput,
+          lineStates
+        };
+      }
+
+      function drawIdeSurface(t, state) {
+        ctx.clearRect(0, 0, W_IDE, H_IDE);
+
+        // Rounded glassmorphic IDE window card
+        ctx.save();
+        roundRectPath(ctx, 2, 2, W_IDE - 4, H_IDE - 4, 26);
+        ctx.clip();
+
+        const bgGrad = ctx.createLinearGradient(0, 0, 0, H_IDE);
+        bgGrad.addColorStop(0.0, "#121422");
+        bgGrad.addColorStop(0.55, "#0D0F1A");
+        bgGrad.addColorStop(1.0, "#13111E");
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, W_IDE, H_IDE);
+
+        // Ambient radial torch glow on background canvas around caret
+        const bgTorch = ctx.createRadialGradient(state.caretX, state.caretY, 8, state.caretX, state.caretY, 440);
+        bgTorch.addColorStop(0.0, "rgba(255, 194, 82, 0.20)");
+        bgTorch.addColorStop(0.45, "rgba(255, 145, 48, 0.065)");
+        bgTorch.addColorStop(1.0, "rgba(255, 145, 48, 0.0)");
+        ctx.fillStyle = bgTorch;
+        ctx.fillRect(0, 0, W_IDE, H_IDE);
+
+        // 1. Titlebar
+        ctx.fillStyle = "#0B0D16";
+        ctx.fillRect(0, 0, W_IDE, TOP_TITLE_H);
+        ctx.strokeStyle = "rgba(255,255,255,0.08)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(0, TOP_TITLE_H);
+        ctx.lineTo(W_IDE, TOP_TITLE_H);
+        ctx.stroke();
+
+        // macOS window traffic dots (subtle dark-mode)
+        const dotColors = ["#FF5F56", "#FFBD2E", "#27C93F"];
+        dotColors.forEach((dc, idx) => {
+          ctx.fillStyle = dc;
+          ctx.globalAlpha = 0.82;
+          ctx.beginPath();
+          ctx.arc(34 + idx * 26, TOP_TITLE_H * 0.5, 7.5, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        ctx.globalAlpha = 1.0;
+
+        ctx.font = UI_MONO;
+        ctx.fillStyle = "#E2E8F0";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(`${DATA.fileName} — ${DATA.artistTitle}`, W_IDE * 0.5, TOP_TITLE_H * 0.52);
+
+        // 2. Tabs bar
+        const tabsY = TOP_TITLE_H;
+        ctx.fillStyle = "#090B13";
+        ctx.fillRect(0, tabsY, W_IDE, TOP_TABS_H);
+
+        ctx.font = UI_MONO;
+        const tab1W = Math.max(350, Math.ceil(ctx.measureText(DATA.fileName).width) + 96);
+        ctx.fillStyle = "#141726";
+        ctx.fillRect(0, tabsY, tab1W, TOP_TABS_H);
+        ctx.fillStyle = "#FFB300";
+        ctx.fillRect(0, tabsY, tab1W, 4.5);
+
+        ctx.textAlign = "left";
+        ctx.fillStyle = "#F8FAFC";
+        ctx.fillText(DATA.fileName, 28, tabsY + TOP_TABS_H * 0.54);
+        // Modified amber dot
+        ctx.fillStyle = "#FFB300";
+        ctx.beginPath();
+        ctx.arc(tab1W - 32, tabsY + TOP_TABS_H * 0.53, 6.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (DATA.secondaryTab) {
+          const tab2X = tab1W + 2;
+          ctx.fillStyle = "#0E101B";
+          ctx.fillRect(tab2X, tabsY, 360, TOP_TABS_H);
+          // TS badge
+          roundRectPath(ctx, tab2X + 24, tabsY + 15, 34, 28, 5);
+          ctx.fillStyle = "#2563EB";
+          ctx.fill();
+          ctx.font = "700 16px Consolas, monospace";
+          ctx.fillStyle = "#FFFFFF";
+          ctx.fillText("TS", tab2X + 31, tabsY + 30);
+
+          ctx.font = UI_MONO;
+          ctx.fillStyle = "#64748B";
+          ctx.fillText(DATA.secondaryTab, tab2X + 70, tabsY + TOP_TABS_H * 0.54);
+        }
+
+        // 3. Breadcrumb bar
+        const breadY = TOP_TITLE_H + TOP_TABS_H;
+        ctx.fillStyle = "#111422";
+        ctx.fillRect(0, breadY, W_IDE, TOP_BREAD_H);
+        ctx.font = "500 22px 'JetBrains Mono', Consolas, monospace";
+        ctx.fillStyle = "#94A3B8";
+        const b1 = `${DATA.breadcrumbPkg || "music"}  ›  ${DATA.fileName}  ›  `;
+        ctx.fillText(b1, 28, breadY + TOP_BREAD_H * 0.54);
+        const b1W = ctx.measureText(b1).width;
+        ctx.fillStyle = "#FFB300";
+        ctx.fillText(`ƒ ${DATA.fnName || "play"}`, 28 + b1W, breadY + TOP_BREAD_H * 0.54);
+
+        // 4. Active Editor Line Highlight Band (when not in terminal)
+        const codeTop = breadY + TOP_BREAD_H;
+        if (!state.inTerminal) {
+          const bandY = codeTop + CODE_PAD_TOP + state.activeLine * LINE_H;
+          const bandGrad = ctx.createLinearGradient(0, bandY, W_IDE, bandY);
+          bandGrad.addColorStop(0.0, "rgba(255, 255, 255, 0.05)");
+          bandGrad.addColorStop(0.35, "rgba(255, 232, 185, 0.10)");
+          bandGrad.addColorStop(1.0, "rgba(255, 255, 255, 0.035)");
+          ctx.fillStyle = bandGrad;
+          ctx.fillRect(0, bandY, W_IDE, LINE_H);
+
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.10)";
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(0, bandY);
+          ctx.lineTo(W_IDE, bandY);
+          ctx.moveTo(0, bandY + LINE_H);
+          ctx.lineTo(W_IDE, bandY + LINE_H);
+          ctx.stroke();
+        }
+
+        // 5. Code Lines, Line Numbers, Indent Guides & Syntax Tokens
+        for (let li = 0; li < preparedLines.length; li++) {
+          const ln = preparedLines[li];
+          const yMid = state.lineStates[li].yCenter;
+          const isAct = (!state.inTerminal && li === state.activeLine);
+
+          // Gutter line number
+          ctx.font = "500 28px 'JetBrains Mono', Consolas, monospace";
+          ctx.textAlign = "right";
+          ctx.fillStyle = isAct ? "#F8FAFC" : "#475569";
+          ctx.fillText(String(ln.lineNumber), GUTTER_W - 22, yMid + 1);
+
+          // Indent guides
+          ctx.strokeStyle = "rgba(148, 163, 184, 0.14)";
+          ctx.lineWidth = 1.5;
+          for (let g = 1; g <= ln.indent; g++) {
+            const gx = GUTTER_W + 18 + (g - 1) * INDENT_PX + 4;
+            ctx.beginPath();
+            ctx.moveTo(gx, yMid - LINE_H * 0.5);
+            ctx.lineTo(gx, yMid + LINE_H * 0.5);
+            ctx.stroke();
+          }
+
+          // Tokens
+          ctx.font = CODE_FONT;
+          ctx.textAlign = "left";
+          let curX = state.lineStates[li].baseX;
+
+          for (let ti = 0; ti < ln.tokens.length; ti++) {
+            const tk = ln.tokens[ti];
+            if (t < tk.start) break;
+
+            const dur = Math.max(0.015, tk.end - tk.start);
+            const rawProg = Math.min(1.0, Math.max(0.0, (t - tk.start) / dur));
+            const prog = 1.0 - Math.pow(1.0 - rawProg, 1.25);
+            const totalChars = tk.display.length;
+            const visChars = (rawProg >= 0.995) ? totalChars : Math.max(1, Math.floor(prog * totalChars));
+            const sub = tk.display.slice(0, visChars);
+            const fullTokW = ctx.measureText(tk.display).width;
+            const subW = ctx.measureText(sub).width;
+
+            // Teal emphasis selection box on key payoff words
+            if (tk.highlight && rawProg > 0.35) {
+              const hlAlpha = Math.min(1.0, (rawProg - 0.35) / 0.30);
+              const padX = 3.5;
+              const pillW = subW + padX * 2;
+              roundRectPath(ctx, curX - padX, yMid - LINE_H * 0.36, pillW, LINE_H * 0.72, 6);
+              ctx.fillStyle = `rgba(38, 198, 218, ${(0.28 * hlAlpha).toFixed(3)})`;
+              ctx.fill();
+              ctx.strokeStyle = `rgba(77, 208, 225, ${(0.72 * hlAlpha).toFixed(3)})`;
+              ctx.lineWidth = 1.6;
+              ctx.stroke();
+            }
+
+            ctx.fillStyle = COLORS[tk.kind] || COLORS.id;
+            ctx.fillText(sub, curX, yMid + 1);
+            curX += fullTokW;
+          }
+        }
+
+        // 6. Integrated Terminal Panel
+        if (term) {
+          const termTop = codeTop + CODE_AREA_H;
+          ctx.fillStyle = "#0A0C15";
+          ctx.fillRect(0, termTop, W_IDE, TERM_H);
+
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.13)";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(0, termTop);
+          ctx.lineTo(W_IDE, termTop);
+          ctx.stroke();
+
+          const panelTabs = ["MASALAH", "KELUARAN", "TERMINAL", "KONSOL"];
+          ctx.font = "700 21px 'Segoe UI', Inter, sans-serif";
+          let px = 48;
+          panelTabs.forEach((pt) => {
+            const isTermTab = (pt === "TERMINAL");
+            ctx.fillStyle = isTermTab ? "#F8FAFC" : "#64748B";
+            ctx.fillText(pt, px, termTop + 34);
+            const tw = ctx.measureText(pt).width;
+            if (isTermTab) {
+              ctx.fillStyle = "#FFB300";
+              ctx.fillRect(px - 4, termTop + 52, tw + 8, 3.5);
+            }
+            px += tw + 48;
+          });
+
+          // Prompt + typed bun command
+          ctx.font = `600 33px "JetBrains Mono", Consolas, monospace`;
+          const pPath = term.promptPath || "~/project";
+          ctx.fillStyle = "#4DD0E1";
+          ctx.fillText(pPath, 56, termTop + 108);
+          const pw = ctx.measureText(pPath + " ").width;
+          ctx.fillStyle = "#FFB300";
+          ctx.fillText("➜", 56 + pw, termTop + 108);
+          const aw = ctx.measureText("➜ ").width;
+
+          if (state.termTyped) {
+            ctx.fillStyle = "#F8FAFC";
+            ctx.fillText(state.termTyped, 56 + pw + aw, termTop + 108);
+          }
+
+          if (state.termShowOutput) {
+            ctx.fillStyle = "#4ADE80";
+            ctx.fillText(term.outputText || "✓ selesai — 0 galat", 56, termTop + 168);
+          }
+        }
+
+        // 7. IntelliSense Autocomplete Popup Widget
+        if (state.activeAutocomplete) {
+          const ac = state.activeAutocomplete;
+          const popScale = 0.92 + 0.08 * ac.pop;
+          const boxW = 390;
+          const rowH = 50;
+          const boxH = ac.items.length * rowH + 16;
+          const bx = Math.min(W_IDE - boxW - 36, Math.max(GUTTER_W, ac.x - 18));
+          const by = ac.y;
+
+          ctx.save();
+          ctx.translate(bx, by);
+          ctx.scale(popScale, popScale);
+
+          ctx.shadowColor = "rgba(0, 0, 0, 0.65)";
+          ctx.shadowBlur = 28;
+          ctx.shadowOffsetY = 12;
+          roundRectPath(ctx, 0, 0, boxW, boxH, 12);
+          ctx.fillStyle = "#151828";
+          ctx.fill();
+          ctx.shadowColor = "transparent";
+          ctx.strokeStyle = "rgba(255, 196, 86, 0.52)";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          const badges = [
+            { sym: "ƒ", col: "#FFD54F" },
+            { sym: "A", col: "#4DD0E1" },
+            { sym: "□", col: "#A78BFA" }
+          ];
+
+          ac.items.forEach((item, idx) => {
+            const ry = 8 + idx * rowH;
+            if (idx === 0) {
+              roundRectPath(ctx, 6, ry + 2, boxW - 12, rowH - 4, 8);
+              ctx.fillStyle = "rgba(255, 184, 48, 0.18)";
+              ctx.fill();
+            }
+            const b = badges[idx % badges.length];
+            roundRectPath(ctx, 18, ry + 9, 32, 32, 6);
+            ctx.strokeStyle = b.col;
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.font = "700 20px 'JetBrains Mono', Consolas, monospace";
+            ctx.fillStyle = b.col;
+            ctx.textAlign = "center";
+            ctx.fillText(b.sym, 34, ry + 26);
+
+            ctx.textAlign = "left";
+            ctx.font = "600 27px 'JetBrains Mono', Consolas, monospace";
+            const matchLen = item.toLowerCase().startsWith(ac.typed.toLowerCase()) ? ac.typed.length : 0;
+            const head = item.slice(0, matchLen);
+            const tail = item.slice(matchLen);
+            ctx.fillStyle = "#FFD54F";
+            ctx.fillText(head, 66, ry + 26);
+            const hw = ctx.measureText(head).width;
+            ctx.fillStyle = idx === 0 ? "#F8FAFC" : "#94A3B8";
+            ctx.fillText(tail, 66 + hw, ry + 26);
+          });
+          ctx.restore();
+        }
+
+        // 8. Incandescent Glowing Caret Beam
+        const caretPulse = (t > (DATA.pullbackStart || DATA.duration - 2.0))
+          ? (0.55 + 0.45 * Math.sin(t * 7.5))
+          : 1.0;
+
+        const halo = ctx.createRadialGradient(state.caretX + 2, state.caretY, 2, state.caretX + 2, state.caretY, 95);
+        halo.addColorStop(0.0, `rgba(255, 244, 200, ${(0.88 * caretPulse).toFixed(3)})`);
+        halo.addColorStop(0.32, `rgba(255, 184, 58, ${(0.45 * caretPulse).toFixed(3)})`);
+        halo.addColorStop(1.0, "rgba(255, 140, 24, 0.0)");
+        ctx.fillStyle = halo;
+        ctx.fillRect(state.caretX - 96, state.caretY - 96, 196, 196);
+
+        roundRectPath(ctx, state.caretX, state.caretY - 23, 5.5, 46, 2.8);
+        ctx.fillStyle = `rgba(255, 252, 235, ${caretPulse.toFixed(3)})`;
+        ctx.fill();
+
+        // 9. Golden Bottom Status Bar
+        const statY = H_IDE - STATUS_H;
+        const statGrad = ctx.createLinearGradient(0, statY, W_IDE, statY);
+        statGrad.addColorStop(0.0, "#C28109");
+        statGrad.addColorStop(0.5, "#D99416");
+        statGrad.addColorStop(1.0, "#B87508");
+        ctx.fillStyle = statGrad;
+        ctx.fillRect(0, statY, W_IDE, STATUS_H);
+
+        ctx.font = "700 21px 'Segoe UI', Inter, sans-serif";
+        ctx.fillStyle = "#FFFBEB";
+        ctx.textAlign = "left";
+        ctx.fillText("⎇  utama       ⊗ 0 galat   ⚠ 0 peringatan", 30, statY + STATUS_H * 0.54);
+
+        ctx.textAlign = "right";
+        ctx.fillText(`Brs ${state.activeLine + 1}, Kol ${state.activeCol}     UTF-8     TypeScript`, W_IDE - 32, statY + STATUS_H * 0.54);
+
+        // Outer glass border inside clip
+        roundRectPath(ctx, 2, 2, W_IDE - 4, H_IDE - 4, 26);
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.16)";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      // -----------------------------------------------------------------------
+      // 3. Deterministic 120Hz Pre-Baked 3D Spring Camera Rig
+      // -----------------------------------------------------------------------
+      const SIM_HZ = 120;
+      const totalSimSteps = Math.ceil((DATA.duration + 1.0) * SIM_HZ);
+      // Channels: [focusU, focusV, camDist, rotX, rotY, rotZ, dofStrength, caretU, caretV]
+      const CH = 9;
+      const camTrack = new Float32Array(totalSimSteps * CH);
+
+      const PLANE_W = 1.18;
+      const PLANE_H = PLANE_W * (H_IDE / W_IDE);
+      const FOV_DEG = 45.0;
+      const TAN_HALF = Math.tan((FOV_DEG * 0.5 * Math.PI) / 180.0);
+      const ASPECT = 9.0 / 16.0;
+
+      function bakeCameraTrack() {
+        const pullStart = DATA.pullbackStart || Math.max(0.5, DATA.duration - 2.4);
+        const wideDist = Math.max(
+          (PLANE_H / (2.0 * TAN_HALF)) * 1.13,
+          (PLANE_W / (2.0 * TAN_HALF * ASPECT)) * 1.15
+        );
+
+        let curU = 0.36, velU = 0;
+        let curV = -0.05, velV = 0;
+        let curDist = 1.28, velDist = 0;
+        let curRx = 0.12, velRx = 0;
+        let curRy = -0.18, velRy = 0;
+        let curRz = -0.02, velRz = 0;
+        let curDof = 1.0, velDof = 0;
+
+        const dt = 1.0 / SIM_HZ;
+        function stepSpring(pos, vel, target, omega, zeta) {
+          const force = omega * omega * (target - pos) - 2.0 * zeta * omega * vel;
+          const nv = vel + force * dt;
+          const np = pos + nv * dt;
+          return [np, nv];
+        }
+
+        for (let i = 0; i < totalSimSteps; i++) {
+          const t = i / SIM_HZ;
+          const st = evaluateIdeState(t);
+          const caretU = st.caretX / W_IDE;
+          const caretV = st.caretY / H_IDE;
+          const midU = st.lineMidX / W_IDE;
+
+          let tgtU, tgtV, tgtDist, tgtRx, tgtRy, tgtRz, tgtDof;
+
+          if (t < 0.32) {
+            // Opening dive from twilight sky above the IDE titlebar
+            tgtU = 0.40;
+            tgtV = 0.04;
+            tgtDist = 1.08;
+            tgtRx = 0.095;
+            tgtRy = -0.165;
+            tgtRz = -0.022;
+            tgtDof = 0.85;
+          } else if (t >= pullStart) {
+            // Finale wide reveal of full IDE card
+            tgtU = 0.50;
+            tgtV = 0.50;
+            tgtDist = wideDist;
+            tgtRx = 0.042;
+            tgtRy = -0.088;
+            tgtRz = -0.010;
+            tgtDof = 0.0;
+          } else if (st.inTerminal) {
+            // Terminal bun run close-up
+            tgtU = Math.min(0.62, Math.max(0.32, caretU * 0.65 + 0.16));
+            tgtV = Math.min(0.93, caretV - 0.015);
+            tgtDist = 0.90;
+            tgtRx = 0.065;
+            tgtRy = -0.135;
+            tgtRz = -0.016;
+            tgtDof = 0.92;
+          } else {
+            // Smooth close-up tracking active lyric typing
+            tgtU = Math.min(0.68, Math.max(0.30, caretU * 0.62 + midU * 0.38));
+            tgtV = caretV - 0.018;
+            tgtDist = 0.88 + 0.04 * Math.sin(t * 0.85);
+            tgtRx = 0.068 + 0.012 * Math.cos(t * 0.7);
+            tgtRy = -0.162 - 0.025 * (tgtU - 0.44);
+            tgtRz = -0.020 - velU * 0.035;
+            tgtDof = 1.0;
+          }
+
+          const isPull = t >= pullStart;
+          const omPos = isPull ? 3.4 : 6.8;
+          const omDist = isPull ? 3.1 : 5.2;
+
+          [curU, velU] = stepSpring(curU, velU, tgtU, omPos, 0.96);
+          [curV, velV] = stepSpring(curV, velV, tgtV, omPos, 0.96);
+          [curDist, velDist] = stepSpring(curDist, velDist, tgtDist, omDist, 0.98);
+          [curRx, velRx] = stepSpring(curRx, velRx, tgtRx, 4.2, 0.95);
+          [curRy, velRy] = stepSpring(curRy, velRy, tgtRy, 4.2, 0.95);
+          [curRz, velRz] = stepSpring(curRz, velRz, tgtRz, 5.0, 0.95);
+          [curDof, velDof] = stepSpring(curDof, velDof, tgtDof, 4.0, 0.98);
+
+          const base = i * CH;
+          camTrack[base + 0] = curU;
+          camTrack[base + 1] = curV;
+          camTrack[base + 2] = curDist;
+          camTrack[base + 3] = curRx;
+          camTrack[base + 4] = curRy;
+          camTrack[base + 5] = curRz;
+          camTrack[base + 6] = Math.max(0.0, curDof);
+          camTrack[base + 7] = caretU;
+          camTrack[base + 8] = caretV;
+        }
+      }
+
+      function sampleCamera(t) {
+        const f = Math.max(0, Math.min(totalSimSteps - 1.001, t * SIM_HZ));
+        const i0 = Math.floor(f);
+        const i1 = Math.min(totalSimSteps - 1, i0 + 1);
+        const frac = f - i0;
+        const out = new Float32Array(CH);
+        for (let c = 0; c < CH; c++) {
+          out[c] = camTrack[i0 * CH + c] * (1.0 - frac) + camTrack[i1 * CH + c] * frac;
+        }
+        return out;
+      }
+
+      // -----------------------------------------------------------------------
+      // 4. WebGL2 Optical 3D Projection + Lens Post-Processing Shader
+      // -----------------------------------------------------------------------
+      const gl = glCanvas.getContext("webgl2", { antialias: false, preserveDrawingBuffer: true });
+      if (!gl) throw new Error("WebGL2 required");
+
+      const vsSrc = `#version 300 es
+      in vec2 aPos;
+      out vec2 vUv;
+      void main() {
+        vUv = aPos * 0.5 + 0.5;
+        gl_Position = vec4(aPos, 0.0, 1.0);
+      }`;
+
+      const fsSrc = `#version 300 es
+      precision highp float;
+      in vec2 vUv;
+      out vec4 fragColor;
+
+      uniform sampler2D uIdeTex;
+      uniform vec2 uRes;
+      uniform vec2 uPlaneSize;
+      uniform vec2 uFocusUV;
+      uniform vec2 uCaretUV;
+      uniform float uCamDist;
+      uniform vec3 uRot;
+      uniform float uTanHalfFov;
+      uniform float uDof;
+      uniform float uTime;
+
+      mat3 buildRot(vec3 r) {
+        float cx = cos(r.x), sx = sin(r.x);
+        float cy = cos(r.y), sy = sin(r.y);
+        float cz = cos(r.z), sz = sin(r.z);
+        mat3 rx = mat3(1.0, 0.0, 0.0,  0.0, cx, -sx,  0.0, sx, cx);
+        mat3 ry = mat3(cy, 0.0, sy,    0.0, 1.0, 0.0, -sy, 0.0, cy);
+        mat3 rz = mat3(cz, -sz, 0.0,   sz, cz, 0.0,   0.0, 0.0, 1.0);
+        return rz * rx * ry;
+      }
+
+      float hash21(vec2 p) {
+        p = fract(p * vec2(123.34, 456.21));
+        p += dot(p, p + 45.32);
+        return fract(p.x * p.y);
+      }
+
+      float sdRoundBox(vec2 p, vec2 b, float r) {
+        vec2 q = abs(p) - b + r;
+        return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;
+      }
+
+      vec3 cosmicBackdrop(vec2 uv) {
+        vec3 topCol = vec3(0.125, 0.115, 0.245);
+        vec3 midCol = vec3(0.038, 0.043, 0.078);
+        vec3 botCol = vec3(0.165, 0.098, 0.155);
+        vec3 bg = mix(botCol, midCol, smoothstep(0.0, 0.52, uv.y));
+        bg = mix(bg, topCol, smoothstep(0.48, 1.0, uv.y));
+
+        // Drifting subtle bokeh star particles
+        for (int layer = 0; layer < 2; layer++) {
+          float sc = (layer == 0) ? 14.0 : 24.0;
+          vec2 drift = vec2(uTime * (0.012 + float(layer) * 0.008), -uTime * 0.018);
+          vec2 gv = uv * vec2(sc * 0.5625, sc) + drift;
+          vec2 id = floor(gv);
+          vec2 f = fract(gv) - 0.5;
+          float rnd = hash21(id + float(layer) * 37.0);
+          if (rnd > 0.84) {
+            vec2 off = vec2(fract(rnd * 13.7) - 0.5, fract(rnd * 29.3) - 0.5) * 0.55;
+            float d = length(f - off);
+            float rad = 0.035 + 0.045 * fract(rnd * 7.1);
+            float tw = 0.65 + 0.35 * sin(uTime * 2.4 + rnd * 40.0);
+            float spark = smoothstep(rad, 0.0, d) * tw;
+            vec3 scol = mix(vec3(1.0, 0.82, 0.55), vec3(0.55, 0.82, 1.0), fract(rnd * 19.0));
+            bg += scol * spark * (layer == 0 ? 0.55 : 0.30);
+          }
+        }
+        return bg;
+      }
+
+      vec3 sampleIdeChromatic(vec2 uv, float blurAmt, float caAmt) {
+        // 12-tap Golden-Angle Poisson disc kernel using explicit LOD to prevent mipmap derivative seams
+        const vec2 taps[12] = vec2[12](
+          vec2(-0.326, -0.406), vec2(-0.840, -0.074), vec2(-0.696,  0.457),
+          vec2(-0.203,  0.621), vec2( 0.962, -0.195), vec2( 0.473, -0.480),
+          vec2( 0.519,  0.767), vec2( 0.185, -0.893), vec2( 0.507,  0.064),
+          vec2( 0.896,  0.412), vec2(-0.322, -0.933), vec2(-0.792, -0.598)
+        );
+        vec2 aspectFix = vec2(uPlaneSize.y / uPlaneSize.x, 1.0);
+        vec2 caShift = (uv - uFocusUV) * caAmt;
+        float lod = clamp(blurAmt * 260.0, 0.0, 2.2);
+
+        vec3 acc = vec3(0.0);
+        for (int i = 0; i < 12; i++) {
+          vec2 off = taps[i] * blurAmt * aspectFix;
+          float r = textureLod(uIdeTex, clamp(uv + off + caShift, 0.001, 0.999), lod).r;
+          float g = textureLod(uIdeTex, clamp(uv + off, 0.001, 0.999), lod).g;
+          float b = textureLod(uIdeTex, clamp(uv + off - caShift, 0.001, 0.999), lod).b;
+          acc += vec3(r, g, b);
+        }
+        return acc / 12.0;
+      }
+
+      void main() {
+        vec2 ndc = vUv * 2.0 - 1.0;
+        float aspect = uRes.x / uRes.y;
+
+        mat3 R = buildRot(uRot);
+        vec3 rightV = R[0];
+        vec3 upV    = R[1];
+        vec3 normV  = R[2];
+
+        vec3 focusWorld = rightV * ((uFocusUV.x - 0.5) * uPlaneSize.x)
+                        + upV    * ((0.5 - uFocusUV.y) * uPlaneSize.y);
+        vec3 camPos = focusWorld + vec3(0.0, 0.0, uCamDist);
+        vec3 rayDir = normalize(vec3(ndc.x * aspect * uTanHalfFov, ndc.y * uTanHalfFov, -1.0));
+
+        vec3 col = cosmicBackdrop(vUv);
+
+        float denom = dot(rayDir, normV);
+        if (abs(denom) > 1e-4) {
+          float tHit = -dot(camPos, normV) / denom;
+          if (tHit > 0.0) {
+            vec3 hitP = camPos + tHit * rayDir;
+            vec2 localXY = vec2(dot(hitP, rightV), dot(hitP, upV));
+            vec2 halfB = uPlaneSize * 0.5;
+            float sdf = sdRoundBox(localXY, halfB, 0.026);
+
+            // Soft cosmic ambient halo outside the floating 3D IDE card
+            float outerGlow = exp(-max(sdf, 0.0) * 16.0);
+            col += vec3(0.18, 0.14, 0.28) * outerGlow * 0.55;
+
+            if (sdf < 0.003) {
+              vec2 ideUV = vec2(localXY.x / uPlaneSize.x + 0.5, 0.5 - localXY.y / uPlaneSize.y);
+              float lineDist = abs(ideUV.y - uCaretUV.y);
+              float screenR = length(ndc * vec2(aspect, 1.0));
+
+              float blurAmt = uDof * (
+                0.0068 * smoothstep(0.038, 0.24, lineDist) +
+                0.0024 * smoothstep(0.35, 0.95, screenR)
+              );
+              float caAmt = 0.0022 + uDof * 0.0065 * smoothstep(0.04, 0.30, lineDist);
+
+              vec3 ideCol = sampleIdeChromatic(ideUV, blurAmt, caAmt);
+
+              // Optical warm torch halation centered on the live caret
+              vec2 dCaret = (ideUV - uCaretUV) * vec2(uPlaneSize.x, uPlaneSize.y);
+              float torch = exp(-length(dCaret) * 8.5) * 0.24 + exp(-length(dCaret) * 26.0) * 0.34;
+              ideCol += vec3(1.0, 0.72, 0.28) * torch;
+
+              // Subtle monitor subpixel / CRT scanline texture
+              float scan = 0.975 + 0.025 * sin(ideUV.y * uPlaneSize.y * 920.0);
+              ideCol *= scan;
+
+              float edgeMask = 1.0 - smoothstep(-0.0025, 0.0025, sdf);
+              col = mix(col, ideCol, edgeMask);
+            }
+          }
+        }
+
+        // Cinematic vignette + anti-banding micro-dither
+        float vig = 1.0 - 0.26 * dot(ndc * vec2(0.85, 0.72), ndc * vec2(0.85, 0.72));
+        col *= vig;
+        col += (hash21(gl_FragCoord.xy + fract(uTime)) - 0.5) / 255.0;
+
+        fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+      }`;
+
+      function compileShader(type, src) {
+        const sh = gl.createShader(type);
+        gl.shaderSource(sh, src);
+        gl.compileShader(sh);
+        if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+          throw new Error(gl.getShaderInfoLog(sh));
+        }
+        return sh;
+      }
+
+      const prog = gl.createProgram();
+      gl.attachShader(prog, compileShader(gl.VERTEX_SHADER, vsSrc));
+      gl.attachShader(prog, compileShader(gl.FRAGMENT_SHADER, fsSrc));
+      gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+        throw new Error(gl.getProgramInfoLog(prog));
+      }
+      gl.useProgram(prog);
+
+      const quadBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, -1,1, 1,-1, 1,1]), gl.STATIC_DRAW);
+      const aPosLoc = gl.getAttribLocation(prog, "aPos");
+      gl.enableVertexAttribArray(aPosLoc);
+      gl.vertexAttribPointer(aPosLoc, 2, gl.FLOAT, false, 0, 0);
+
+      const ideTex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, ideTex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+      const uLoc = {
+        uIdeTex: gl.getUniformLocation(prog, "uIdeTex"),
+        uRes: gl.getUniformLocation(prog, "uRes"),
+        uPlaneSize: gl.getUniformLocation(prog, "uPlaneSize"),
+        uFocusUV: gl.getUniformLocation(prog, "uFocusUV"),
+        uCaretUV: gl.getUniformLocation(prog, "uCaretUV"),
+        uCamDist: gl.getUniformLocation(prog, "uCamDist"),
+        uRot: gl.getUniformLocation(prog, "uRot"),
+        uTanHalfFov: gl.getUniformLocation(prog, "uTanHalfFov"),
+        uDof: gl.getUniformLocation(prog, "uDof"),
+        uTime: gl.getUniformLocation(prog, "uTime")
+      };
+
+      function resizeViewport() {
+        const dpr = isClean ? 1 : Math.min(2, window.devicePixelRatio || 1);
+        const w = Math.round(window.innerWidth * dpr);
+        const h = Math.round(window.innerHeight * dpr);
+        if (glCanvas.width !== w || glCanvas.height !== h) {
+          glCanvas.width = w;
+          glCanvas.height = h;
+        }
+        gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+      }
+      window.addEventListener("resize", resizeViewport);
+      resizeViewport();
+
+      // -----------------------------------------------------------------------
+      // 5. Public Deterministic Render API + Interactive Browser Player
+      // -----------------------------------------------------------------------
+      window.renderFrame = function renderFrame(t) {
+        const clampedT = Math.max(0.0, Math.min(DATA.duration, Number(t) || 0.0));
+        resizeViewport();
+
+        const state = evaluateIdeState(clampedT);
+        drawIdeSurface(clampedT, state);
+
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, ideTex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, ideCanvas);
+        gl.generateMipmap(gl.TEXTURE_2D);
+
+        const cam = sampleCamera(clampedT);
+        gl.useProgram(prog);
+        gl.uniform1i(uLoc.uIdeTex, 0);
+        gl.uniform2f(uLoc.uRes, glCanvas.width, glCanvas.height);
+        gl.uniform2f(uLoc.uPlaneSize, PLANE_W, PLANE_H);
+        gl.uniform2f(uLoc.uFocusUV, cam[0], cam[1]);
+        gl.uniform2f(uLoc.uCaretUV, cam[7], cam[8]);
+        gl.uniform1f(uLoc.uCamDist, cam[2]);
+        gl.uniform3f(uLoc.uRot, cam[3], cam[4], cam[5]);
+        gl.uniform1f(uLoc.uTanHalfFov, TAN_HALF);
+        gl.uniform1f(uLoc.uDof, cam[6]);
+        gl.uniform1f(uLoc.uTime, clampedT);
+
+        gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+        if (isDebug) {
+          scrubEl.max = String(DATA.duration);
+          scrubEl.value = String(clampedT);
+          timeLabel.textContent = `${clampedT.toFixed(2)}s / ${DATA.duration.toFixed(2)}s`;
+        }
+      };
+
+      window.getSceneMeta = function getSceneMeta() {
+        return {
+          duration: DATA.duration,
+          fileName: DATA.fileName,
+          lineCount: preparedLines.length,
+          ideSize: [W_IDE, H_IDE],
+          terminalKeystrokes
+        };
+      };
+
+      // Wait for fonts, bake spring camera, render frame 0, and mark ready
+      (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => {
+        bakeCameraTrack();
+        window.renderFrame(0.0);
+        window.__READY = true;
+
+        if (!isClean) {
+          let playing = true;
+          let startWall = performance.now();
+          let pauseOffset = 0;
+
+          function tick(now) {
+            if (playing) {
+              let t = DATA.audioSrc && !audioEl.paused
+                ? audioEl.currentTime
+                : (now - startWall) / 1000.0 + pauseOffset;
+              if (t >= DATA.duration) {
+                startWall = now;
+                pauseOffset = 0;
+                if (DATA.audioSrc) { audioEl.currentTime = 0; audioEl.play().catch(() => {}); }
+                t = 0;
+              }
+              window.renderFrame(t);
+            }
+            requestAnimationFrame(tick);
+          }
+
+          if (DATA.audioSrc) {
+            audioEl.play().catch(() => {
+              playing = false;
+              window.addEventListener("pointerdown", () => {
+                audioEl.play();
+                playing = true;
+                startWall = performance.now();
+              }, { once: true });
+            });
+          }
+
+          scrubEl.addEventListener("input", () => {
+            playing = false;
+            if (DATA.audioSrc) audioEl.pause();
+            pauseOffset = parseFloat(scrubEl.value);
+            window.renderFrame(pauseOffset);
+          });
+
+          window.addEventListener("keydown", (e) => {
+            if (e.code === "Space") {
+              e.preventDefault();
+              playing = !playing;
+              if (playing) {
+                startWall = performance.now();
+                if (DATA.audioSrc) { audioEl.currentTime = pauseOffset; audioEl.play().catch(() => {}); }
+              } else {
+                pauseOffset = parseFloat(scrubEl.value) || 0;
+                if (DATA.audioSrc) audioEl.pause();
+              }
+            } else if (e.code === "KeyR") {
+              pauseOffset = 0;
+              startWall = performance.now();
+              playing = true;
+              if (DATA.audioSrc) { audioEl.currentTime = 0; audioEl.play().catch(() => {}); }
+            }
+          });
+
+          requestAnimationFrame(tick);
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
