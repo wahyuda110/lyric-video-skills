@@ -68,8 +68,8 @@ def clean_song_metadata(raw_title: str | None, raw_artist: str | None) -> tuple[
 
     if " - " in title_clean:
         parts = title_clean.split(" - ", 1)
-        if not artist or artist.lower() in parts[0].lower() or len(artist) > 28:
-            artist = parts[0].strip()
+        # Always prefer "Artist - Track" from video title over YouTube uploader/record-label channel name
+        artist = parts[0].strip()
         track = parts[1].strip()
     else:
         track = title_clean
@@ -201,14 +201,16 @@ def score_lrc_windows(
             for x in win_lines
         )
 
-        # Overlap with YouTube Most Replayed windows
+        # Overlap with YouTube Most Replayed windows (discount 0.0s auto-play start spike)
         hm_bonus = 0.0
         for hw in heatmap_wins:
-            ov = max(0.0, min(t1, float(hw["end"])) - max(t0, float(hw["start"])))
-            hm_bonus = max(hm_bonus, (ov / max(1.0, sing_span)) * float(hw.get("score", 0.5)) * 45.0)
+            hw_s = float(hw["start"])
+            weight = 0.45 if hw_s < 4.0 else 1.0
+            ov = max(0.0, min(t1, float(hw["end"])) - max(t0, hw_s))
+            hm_bonus = max(hm_bonus, (ov / max(1.0, sing_span)) * float(hw.get("score", 0.5)) * 42.0 * weight)
 
-        pos_bonus = 8.0 if 0.16 <= (t0 / max(1.0, song_dur)) <= 0.72 else 0.0
-        total_score = hm_bonus + rep_score * 2.4 + min(words_total, 115) * 0.25 + pos_bonus
+        pos_bonus = 10.0 if 0.14 <= (t0 / max(1.0, song_dur)) <= 0.72 else (-6.0 if t0 < 5.0 else 0.0)
+        total_score = hm_bonus + rep_score * 3.6 + min(words_total, 115) * 0.25 + pos_bonus
 
         candidates.append({
             "start": round(t0, 2),
@@ -732,7 +734,8 @@ def main() -> None:
     # Safety check: if synced LRC differed from arrangement (low word similarity), re-align without mismatched LRC
     if chosen_lyric_lines and tdata.get("raw_words"):
         raw_join = " ".join(re.sub(r"[^a-z0-9]", "", w["word"].lower()) for w in tdata["raw_words"])
-        ref_join = " ".join(re.sub(r"[^a-z0-9]", "", ln.lower()) for ln in chosen_lyric_lines)
+        ref_join = " ".join(re.sub(r"[^a-z0-9 ]", "", ln.lower()) for ln in chosen_lyric_lines)
+        ref_join = re.sub(r"\s+", " ", ref_join).strip()
         ratio = difflib.SequenceMatcher(None, ref_join[:300], raw_join[:300]).ratio()
         if ratio < 0.38:
             subprocess.run(
