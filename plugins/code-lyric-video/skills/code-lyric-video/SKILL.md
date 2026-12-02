@@ -26,6 +26,7 @@ Whenever the user invokes `/code-lyric-video` with a YouTube URL or audio file �
 | :--- | :--- |
 | `assets/template.html` | Self-contained WebGL2 + supersampled Canvas2D (`1180px` portrait IDE) 3D lyric engine with pre-baked 120Hz spring camera (`window.renderFrame(t)`), live browser player, and `?debug=1` timeline scrubber. |
 | `scripts/fetch_audio.py` | Downloads high-quality MP3 + YouTube *Most Replayed* heatmap from any URL via `yt-dlp`, or prepares local `.mp3`/`.wav`/`.m4a`/`.mp4`. |
+| `scripts/fetch_lyrics.py` | Fetches credible official plain + synced LRC lyrics from `LRCLIB.net` (`--artist`, `--track`, or `--query`) so zero sung words are misheard by Whisper. |
 | `scripts/align_lyrics.py` | Extracts word-level timestamps with OpenAI Whisper, tightens post-pause vocal onsets via 20ms vocal-band (`320–3400 Hz`) RMS detection, aligns to ground-truth `--lyrics`, and ranks top hook/chorus windows (`--discover-hooks`). |
 | `scripts/render_video.py` | Cross-platform parallel GPU WebGL2 renderer (`Direct3D11` on Windows, `Metal` on macOS, `EGL` on Linux) outputting `1080×1920` `60 fps` `BT.709` MP4 + terminal switch SFX + `_verify_sheet.jpg`. |
 
@@ -70,9 +71,15 @@ ffmpeg -y -ss <START> -to <END> -i "<PROJECT_DIR>/full_song.mp3" \
   -c:a libmp3lame -q:a 2 "<PROJECT_DIR>/clip.mp3"
 ```
 
-### Step 2: Lock Word-Level Timestamps to Verified Lyrics
+### Step 2: Fetch Credible Official Lyrics & Lock Word-Level Timestamps
 
-Write exact lyrics of the chosen slice to `<PROJECT_DIR>/lyrics.txt` (one short clause per line, `4–7` words per line) so Whisper never misspells sung words, then align:
+ALWAYS fetch official verified lyrics first via `fetch_lyrics.py` (`LRCLIB.net`, or cross-check via web search if needed) so Whisper never hallucinates or mishears sung words:
+
+```bash
+python "<SKILL_DIR>/scripts/fetch_lyrics.py" --artist "<ARTIST>" --track "<TRACK>" --output "<PROJECT_DIR>/verified_lyrics.json"
+```
+
+Write the exact verified lyrics of the chosen slice to `<PROJECT_DIR>/lyrics.txt` (one short clause per line, `4–7` words per line), then align:
 
 ```bash
 python "<SKILL_DIR>/scripts/align_lyrics.py" "<PROJECT_DIR>/clip.mp3" \

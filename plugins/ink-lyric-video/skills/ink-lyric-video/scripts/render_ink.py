@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Cross-platform GPU WebGL2 60fps MP4 renderer for the 'Ink' 3D Fountain-Pen Book Lyric Video style."""
+"""Cross-platform GPU WebGL2 60fps MP4 renderer for the 'Ink' Realistic Spiral Notebook & Gel-Pen Handwriting Lyric Video style."""
 
 import argparse
 from concurrent.futures import ProcessPoolExecutor, as_completed

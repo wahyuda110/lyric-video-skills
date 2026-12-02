@@ -11,14 +11,14 @@ Mendukung penuh **Claude Code**, **Gemini CLI**, dan **Google Antigravity**.
 | Style 1: `"Coding"`<br/>(`/code-lyric-video`) | Style 2: `"Polaroid"`<br/>(`/polaroid-lyric-video`) | Style 3: `"Ink"`<br/>(`/ink-lyric-video`) |
 | :---: | :---: | :---: |
 | <img src="examples/coding_demo.gif" width="245" alt="Coding Style Demo" /> | <img src="examples/polaroid_demo.gif" width="245" alt="Polaroid Style Demo" /> | <img src="examples/ink_demo.gif" width="245" alt="Ink Style Demo" /> |
-| **3D Glowing VS Code IDE**<br/>*IntelliSense Autocomplete, Cyan Pills, Shallow DoF, Terminal `bun run` + Wide 3D Pull-Back* | **3D Analog Polaroid & Scrapbook**<br/>*Developing Photos, Fountain-Pen Circles, Crimson Memory Threads + 35mm Grain* | **3D Fountain-Pen Open Book**<br/>*Authentic Human Cursive Ink, Live 18k Gold Nib + Lifting Shadow, Smooth Tracking + Book Pull-Back* |
+| **3D Glowing VS Code IDE**<br/>*IntelliSense Autocomplete, Cyan Pills, Shallow DoF, Terminal `bun run` + Wide 3D Pull-Back* | **3D Analog Polaroid & Scrapbook**<br/>*Developing Photos, Fountain-Pen Circles, Crimson Memory Threads + 35mm Grain* | **Realistic Spiral Notebook & Gel-Pen Ink**<br/>*Real White Spiral Paper (`TGL, / /`), Easy-to-Read Upright Gel-Pen Ink (No Pen Graphic), Credible LRCLIB Lyrics + 3D Pull-Back* |
 
 ---
 
 ## Fitur Utama
 
 - **1-Prompt Otomatis Pilih Hook / Reff Terbaik**: Cukup kirim `/code-lyric-video <link-youtube/mp3>`, `/polaroid-lyric-video <link-youtube/mp3>`, atau `/ink-lyric-video <link-youtube/mp3>`. Agent otomatis mengunduh audio (`yt-dlp`), membaca kurva *Most Replayed* YouTube + transkripsi lagu penuh untuk memilih potongan `45–59 detik` paling viral/menyentuh (Reff/Klimaks), menjelaskan alasannya, lalu langsung merender video sampai selesai.
-- **Word-Level Vocal Sync + 20ms Onset Tightening**: Menggabungkan OpenAI Whisper (`--model turbo`), *SequenceMatcher* lirik resmi (bebas salah eja), dan deteksi energi frekuensi vokal (`320–3400 Hz`) agar setiap kata muncul tepat di milidetik penyanyi mulai bernyanyi.
+- **Lirik Resmi Kredibel (`LRCLIB.net`) + Word-Level Vocal Sync**: Mengambil lirik resmi + *synced LRC* dari `LRCLIB.net` (`fetch_lyrics.py`) sebelum digabungkan dengan OpenAI Whisper (`--model turbo`) dan deteksi energi frekuensi vokal (`320–3400 Hz`), sehingga **0% kata salah dengar/typo** dan setiap kata muncul tepat di milidetik penyanyi mulai bernyanyi.
 - **True 3D Perspective + 120Hz Spring Camera**: Seluruh adegan dirender di ruang 3D WebGL2 dengan kamera *critically-damped spring* halus `60 fps` serta ditutup *wide 3D pull-back*.
 - **Multi-Worker Hardware GPU Render**: Merender paralel 4 worker memakai GPU lokal (`Direct3D11` di Windows, `Metal` di macOS, `EGL` di Linux) langsung menjadi H.264 `BT.709` siap upload ke TikTok, Instagram Reels, dan YouTube Shorts.
 
@@ -176,4 +176,4 @@ lyric-video-skills/
 
 ## Lisensi
 
-Dirilis secara terbuka di bawah [MIT License](LICENSE). Font tulisan tangan yang tertanam pada style `Ink` (*La Belle Aurore* & *Nothing You Could Do*) berlisensi terbuka di bawah **SIL Open Font License 1.1**.
+Dirilis secara terbuka di bawah [MIT License](LICENSE). Font tulisan tangan yang tertanam pada style `Ink` (*Shadows Into Light Two* & *Handlee*) berlisensi terbuka di bawah **SIL Open Font License 1.1**.
